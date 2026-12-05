@@ -1,0 +1,183 @@
+.availability-hero {
+  background: linear-gradient(155deg, var(--color-burgundy-dark) 0%, var(--color-burgundy) 75%);
+  color: var(--color-cream);
+  padding: 2.4rem 0 2.6rem;
+  border-bottom: 3px solid var(--color-gold);
+}
+
+.availability-hero__grid {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+@media (min-width: 900px) {
+  .availability-hero__grid {
+    grid-template-columns: 1.3fr 0.95fr;
+  }
+}
+
+.availability-hero__title {
+  margin: 0.5rem 0 0.65rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 3.8vw, 2.65rem);
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.availability-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.3rem;
+  margin-top: 1rem;
+  font-size: 0.88rem;
+  color: rgba(245, 235, 217, 0.9);
+}
+
+.availability-hero__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.availability-stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.7rem;
+  margin-top: 1.35rem;
+}
+
+.avail-stat-pill {
+  padding: 0.72rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(245, 235, 217, 0.22);
+}
+
+.avail-stat-pill strong {
+  display: block;
+  font-size: 1.35rem;
+  font-family: var(--font-display);
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.avail-stat-pill span {
+  font-size: 0.76rem;
+  color: rgba(245, 235, 217, 0.82);
+}
+
+/* Location / 2 KM Radius Widget */
+.location-demo-card {
+  background: var(--color-surface);
+  color: var(--color-charcoal);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  box-shadow: var(--shadow-lg);
+}
+
+.location-demo-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.7rem;
+}
+
+.location-demo-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--color-burgundy-dark);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.radius-meter {
+  margin: 0.85rem 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-ivory);
+  border: 1px solid var(--color-border);
+}
+
+.radius-meter__bar {
+  height: 8px;
+  border-radius: 99px;
+  background: #e5ddd0;
+  overflow: hidden;
+  margin-top: 0.45rem;
+}
+
+.radius-meter__fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 250ms ease, background-color 250ms ease;
+}
+
+/* Showcase Cards (Read-Only, Zero Ordering UI) */
+.availability-main {
+  padding: 1.75rem 0 3.5rem;
+}
+
+.avail-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 1.1rem;
+}
+
+.avail-dish-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.avail-dish-card--unavailable {
+  opacity: 0.8;
+}
+
+.avail-dish-card__media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--color-cream);
+  overflow: hidden;
+}
+
+.avail-dish-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avail-dish-card--unavailable .avail-dish-card__img {
+  filter: grayscale(48%);
+}
+
+.avail-dish-card__top-badges {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  right: 0.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.avail-dish-card__body {
+  padding: 0.95rem 1rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.avail-dish-card__footer {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

@@ -1,0 +1,117 @@
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.72rem;
+  user-select: none;
+}
+
+.brand-logo__crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: linear-gradient(145deg, var(--color-burgundy), var(--color-burgundy-dark));
+  border: 1.5px solid var(--color-gold);
+  color: var(--color-cream);
+  box-shadow: 0 4px 12px rgba(77, 12, 23, 0.22);
+  flex-shrink: 0;
+}
+
+.brand-logo--sm .brand-logo__crest {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.brand-logo--sm .brand-logo__icon {
+  width: 18px;
+  height: 18px;
+}
+
+.brand-logo--md .brand-logo__crest {
+  width: 44px;
+  height: 44px;
+}
+.brand-logo--md .brand-logo__icon {
+  width: 22px;
+  height: 22px;
+}
+
+.brand-logo--lg .brand-logo__crest {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+.brand-logo--lg .brand-logo__icon {
+  width: 28px;
+  height: 28px;
+}
+
+.brand-logo__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.brand-logo__top {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--color-burgundy-dark);
+}
+
+.brand-logo__bottom {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--color-gold);
+  margin-top: 2px;
+}
+
+.brand-logo--sm .brand-logo__top {
+  font-size: 1rem;
+}
+.brand-logo--sm .brand-logo__bottom {
+  font-size: 0.62rem;
+}
+
+.brand-logo--md .brand-logo__top {
+  font-size: 1.24rem;
+}
+.brand-logo--md .brand-logo__bottom {
+  font-size: 0.7rem;
+}
+
+.brand-logo--lg .brand-logo__top {
+  font-size: 1.65rem;
+}
+.brand-logo--lg .brand-logo__bottom {
+  font-size: 0.82rem;
+}
+
+.brand-logo__subtitle {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  margin-top: 4px;
+  letter-spacing: 0.03em;
+}
+
+/* Light-on-dark variant (for Burgundy sidebar / banners) */
+.brand-logo--light .brand-logo__crest {
+  background: rgba(245, 235, 217, 0.12);
+  border-color: var(--color-gold);
+  color: var(--color-gold-bright);
+  box-shadow: none;
+}
+
+.brand-logo--light .brand-logo__top {
+  color: var(--color-cream);
+}
+
+.brand-logo--light .brand-logo__bottom {
+  color: var(--color-gold-bright);
+}
+
+.brand-logo--light .brand-logo__subtitle {
+  color: rgba(245, 235, 217, 0.72);
+}
