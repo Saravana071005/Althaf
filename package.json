@@ -1,23 +1,24 @@
 {
   "name": "altaf-food-court",
-  "version": "1.0.0",
-  "description": "ALTAF FOOD COURT - Smart Restaurant Management, QR Ordering & Live Food Availability Ecosystem (Frontend Phase 1)",
+  "version": "2.0.0",
+  "description": "ALTAF FOOD COURT — Monorepo with 3 Independent React+Vite Apps and 1 Shared Node.js/MongoDB/Cloudinary Backend",
   "private": true,
-  "type": "module",
+  "workspaces": [
+    "apps/admin",
+    "apps/ordering",
+    "apps/availability",
+    "backend"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "lucide-react": "^1.88.0",
-    "qrcode": "^1.5.4",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
-  },
-  "devDependencies": {
-    "@vitejs/plugin-react": "^6.3.1",
-    "vite": "^8.4.1"
+    "dev:backend": "npm --workspace=backend run dev",
+    "dev:admin": "npm --workspace=apps/admin run dev",
+    "dev:ordering": "npm --workspace=apps/ordering run dev",
+    "dev:availability": "npm --workspace=apps/availability run dev",
+    "start:backend": "npm --workspace=backend run start",
+    "check:backend": "npm --workspace=backend run check",
+    "build:admin": "npm --workspace=apps/admin run build",
+    "build:ordering": "npm --workspace=apps/ordering run build",
+    "build:availability": "npm --workspace=apps/availability run build",
+    "build:all": "npm run build:admin && npm run build:ordering && npm run build:availability"
   }
 }

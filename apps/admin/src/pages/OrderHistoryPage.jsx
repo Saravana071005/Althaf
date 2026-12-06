@@ -1,0 +1,79 @@
+import React, { useMemo, useState } from 'react';
+import { History, Search } from 'lucide-react';
+import { formatCurrency, formatOrderDateTime, formatTableLabel } from '../../../../shared/utils/formatters.js';
+import EmptyState from '../components/EmptyState';
+import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadges';
+import { useAdmin } from '../context/AdminContext';
+
+export default function OrderHistoryPage() {
+  const { orders } = useAdmin();
+  const [search, setSearch] = useState('');
+
+  const archived = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (!['SERVED', 'CANCELLED'].includes(o.orderStatus)) return false;
+      return (
+        !q ||
+        o.orderCode.toLowerCase().includes(q) ||
+        formatTableLabel(o.tableNumber).toLowerCase().includes(q) ||
+        o.items.some((i) => i.productName.toLowerCase().includes(q))
+      );
+    });
+  }, [orders, search]);
+
+  return (
+    <div>
+      <div className="card" style={{ padding: '1rem 1.15rem', marginBottom: '1.15rem', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+        <div>
+          <strong style={{ color: 'var(--color-burgundy-dark)' }}>Historical Orders Archive</strong>
+          <div style={{ fontSize: '0.84rem', color: 'var(--color-muted)' }}>
+            All past orders retain original item names and snapshot prices even if menu prices change later.
+          </div>
+        </div>
+        <div className="search-input-wrap" style={{ maxWidth: 280 }}>
+          <Search size={16} className="search-input-wrap__icon" />
+          <input type="search" className="input-field search-input-wrap__input" placeholder="Search completed orders..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+      </div>
+
+      {archived.length === 0 ? (
+        <EmptyState icon={History} title="No historical orders yet" description="Orders marked SERVED or CANCELLED appear here." />
+      ) : (
+        <div className="card" style={{ overflow: 'hidden' }}>
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Order Code</th>
+                  <th>Table</th>
+                  <th>Snapshot Items &amp; Prices</th>
+                  <th>Total</th>
+                  <th>Payment</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {archived.map((ord) => (
+                  <tr key={ord._id}>
+                    <td><strong>{ord.orderCode}</strong></td>
+                    <td>{formatTableLabel(ord.tableNumber)}</td>
+                    <td>{ord.items.map((i) => `${i.productName} ×${i.quantity} (${formatCurrency(i.unitPrice)})`).join(', ')}</td>
+                    <td><strong>{formatCurrency(ord.totalAmount)}</strong></td>
+                    <td>
+                      <span style={{ marginRight: 6, fontSize: '0.78rem', fontWeight: 700 }}>{ord.paymentMethod}</span>
+                      <PaymentStatusBadge status={ord.paymentStatus} />
+                    </td>
+                    <td><OrderStatusBadge status={ord.orderStatus} /></td>
+                    <td style={{ fontSize: '0.8rem', color: 'var(--color-muted)' }}>{formatOrderDateTime(ord.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

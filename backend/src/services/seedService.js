@@ -1,0 +1,190 @@
+import bcrypt from 'bcryptjs';
+import { User } from '../models/User.js';
+import { Category } from '../models/Category.js';
+import { Product } from '../models/Product.js';
+import { Table } from '../models/Table.js';
+import { Order } from '../models/Order.js';
+import { Setting } from '../models/Setting.js';
+import { env } from '../config/env.js';
+import { AVAILABILITY } from '../../../shared/constants/availability.js';
+import { ORDER_STATUS } from '../../../shared/constants/orderStatus.js';
+import { PAYMENT_METHODS, PAYMENT_STATUS } from '../../../shared/constants/payment.js';
+import { TABLE_CAPACITY, TABLE_COUNT, TABLE_OCCUPANCY } from '../../../shared/constants/tables.js';
+
+const INITIAL_CATEGORIES = [
+  'Rice',
+  'Fried Rice',
+  'Noodles',
+  'Grill',
+  'Chicken 65',
+  'Starters',
+  'Vegetarian',
+  'Beverages',
+];
+
+const SEED_PRODUCTS = [
+  { productId: 'AFC-101', productName: 'Chicken Dum Biryani', category: 'Rice', price: 240, availability: AVAILABILITY.AVAILABLE, isVeg: false, imageUrl: '/assets/food/biryani-rice.jpg', description: 'Long-grain saffron basmati rice slow-cooked on dum with spiced marinated chicken, caramelized onions, and fresh mint.' },
+  { productId: 'AFC-102', productName: 'Jeera Ghee Rice', category: 'Rice', price: 150, availability: AVAILABILITY.AVAILABLE, isVeg: true, imageUrl: '/assets/food/veg-fried-rice.svg', description: 'Fragrant basmati rice tempered with roasted cumin seeds, pure cow ghee, and toasted cashews.' },
+  { productId: 'AFC-103', productName: 'Mutton Pulao', category: 'Rice', price: 310, availability: AVAILABILITY.LIMITED, isVeg: false, imageUrl: '/assets/food/biryani-rice.jpg', description: 'Aromatic house-spiced mutton yakhni pulao simmered with whole garam masala and saffron.' },
+
+  { productId: 'AFC-104', productName: 'Chicken Fried Rice', category: 'Fried Rice', price: 190, availability: AVAILABILITY.AVAILABLE, isVeg: false, imageUrl: '/assets/food/fried-rice.svg', description: 'High-flame wok-tossed basmati rice with juicy shredded chicken, egg ribbons, spring onions, and soy glaze.' },
+  { productId: 'AFC-105', productName: 'Egg Fried Rice', category: 'Fried Rice', price: 160, availability: AVAILABILITY.AVAILABLE, isVeg: false, imageUrl: '/assets/food/fried-rice.svg', description: 'Classic wok-seared rice folded with fluffy scrambled farm eggs, cracked black pepper, and scallions.' },
+  { productId: 'AFC-106', productName: 'Veg Fried Rice', category: 'Fried Rice', price: 140, availability: AVAILABILITY.AVAILABLE, isVeg: true, imageUrl: '/assets/food/veg-fried-rice.svg', description: 'Crisp garden carrots, French beans, sweet corn, and spring onions tossed with aromatic rice.' },
+  { productId: 'AFC-107', productName: 'Schezwan Fried Rice', category: 'Fried Rice', price: 180, availability: AVAILABILITY.LIMITED, isVeg: true, imageUrl: '/assets/food/fried-rice.svg', description: 'Fiery red Schezwan chili-garlic tossed rice packed with roasted peppers and smoky wok aroma.' },
+  { productId: 'AFC-108', productName: 'Paneer Fried Rice', category: 'Fried Rice', price: 175, availability: AVAILABILITY.AVAILABLE, isVeg: true, imageUrl: '/assets/food/veg-fried-rice.svg', description: 'Golden pan-seared paneer cubes tossed into seasoned basmati rice with bell peppers and mild soy.' },
+
+  { productId: 'AFC-109', productName: 'Chicken Noodles', category: 'Noodles', price: 190, availability: AVAILABILITY.AVAILABLE, isVeg: false, imageUrl: '/assets/food/noodles.svg', description: 'Wok-charred Hakka noodles tossed with spiced chicken strips, cabbage, carrots, and garlic soy.' },
+  { productId: 'AFC-110', productName: 'Egg Noodles', category: 'Noodles', price: 160, availability: AVAILABILITY.AVAILABLE, isVeg: false, imageUrl: '/assets/food/noodles.svg', description: 'Silky street-style noodles stir-fried with double scrambled eggs, scallions, and white pepper.' },
+  { productId: 'AFC-111', productName: 'Veg Noodles', category: 'Noodles', price: 145, availability: AVAILABILITY.AVAILABLE, isVeg: true, imageUrl: '/assets/food/noodles.svg', description: 'Crisp julienned vegetables and springy Hakka noodles finished with toasted sesame oil.' },
+  { productId: 'AFC-112', productName: 'Schezwan Hakka Noodles', category: 'Noodles', price: 175, availability: AVAILABILITY.UNAVAILABLE, isVeg: true, imageUrl: '/assets/food/noodles.svg', description: 'Extra-spicy Schezwan chili paste tossed noodles with crunchy capsicum and fried garlic.' },
+
+  { productId: 'AFC-113', productName: 'Grill Chicken', category: 'Grill', price: 260, availability: AVAILABILITY.AVAILABLE, isVeg: false, imageUrl: '/assets/food/grill-chicken.jpg', description: 'Signature charcoal-roasted half chicken marinated in Arabic spices, garlic toum, and mint chutney.' },
+  { productId: 'AFC-114', productName: 'Pepper BBQ Grill Chicken', category: 'Grill', price: 290, availability: AVAILABILITY.LIMITED, isVeg: false, imageUrl: '/assets/food/grill-chicken.jpg', description: 'Flame-kissed chicken basted with freshly crushed Tellicherry black pepper and smoky butter glaze.' },
+  { productId: 'AFC-115', productName: 'Tandoori Masala Grill Platter', category: 'Grill', price: 360, availability: AVAILABILITY.UNAVAILABLE, isVeg: false, imageUrl: '/assets/food/grill-chicken.jpg', description: 'Assorted charcoal chicken cuts with spiced onions, pickled chilies, and warm kuboos.' },
+
+  { productId: 'AFC-116', productName: 'Chicken 65', category: 'Chicken 65', price: 220, availability: AVAILABILITY.AVAILABLE, isVeg: false, imageUrl: '/assets/food/chicken-65.svg', description: 'Crispy South Indian boneless chicken bites tossed with curry leaves, red chili, and tangy yogurt spices.' },
+  { productId: 'AFC-117', productName: 'Hyderabadi Spicy Chicken 65', category: 'Chicken 65', price: 240, availability: AVAILABILITY.AVAILABLE, isVeg: false, imageUrl: '/assets/food/chicken-65.svg', description: 'Double-fried chicken medallions finished in a fiery Hyderabadi chili-garlic tempering.' },
+  { productId: 'AFC-118', productName: 'Crispy Garlic Chicken 65', category: 'Chicken 65', price: 235, availability: AVAILABILITY.LIMITED, isVeg: false, imageUrl: '/assets/food/chicken-65.svg', description: 'Crunchy golden chicken 65 infused with crisp fried garlic cloves and green chilies.' },
+
+  { productId: 'AFC-119', productName: 'Chicken Lollipop', category: 'Starters', price: 230, availability: AVAILABILITY.AVAILABLE, isVeg: false, imageUrl: '/assets/food/chicken-lollipop.svg', description: 'Six crispy French-cut chicken drumettes glazed in sweet-spicy Schezwan garlic sauce.' },
+  { productId: 'AFC-120', productName: 'Chilli Chicken Dry', category: 'Starters', price: 210, availability: AVAILABILITY.AVAILABLE, isVeg: false, imageUrl: '/assets/food/chicken-65.svg', description: 'Wok-tossed diced chicken with crunchy capsicum, onions, green chilies, and dark soy.' },
+  { productId: 'AFC-121', productName: 'Crispy Honey Garlic Wings', category: 'Starters', price: 220, availability: AVAILABILITY.UNAVAILABLE, isVeg: false, imageUrl: '/assets/food/chicken-lollipop.svg', description: 'Golden-fried chicken wings glazed with caramelized honey, garlic, and toasted sesame.' },
+
+  { productId: 'AFC-122', productName: 'Paneer Butter Masala', category: 'Vegetarian', price: 210, availability: AVAILABILITY.AVAILABLE, isVeg: true, imageUrl: '/assets/food/paneer-masala.jpg', description: 'Soft malai paneer cubes simmered in rich velvety tomato-cashew butter gravy finished with kasuri methi.' },
+  { productId: 'AFC-123', productName: 'Gobi Manchurian Dry', category: 'Vegetarian', price: 165, availability: AVAILABILITY.AVAILABLE, isVeg: true, imageUrl: '/assets/food/gobi-manchurian.svg', description: 'Crispy cauliflower florets tossed in tangy soy, ginger, garlic, and spring onion glaze.' },
+  { productId: 'AFC-124', productName: 'Mushroom Pepper Fry', category: 'Vegetarian', price: 185, availability: AVAILABILITY.LIMITED, isVeg: true, imageUrl: '/assets/food/gobi-manchurian.svg', description: 'Button mushrooms pan-roasted with crushed black pepper, shallots, and fragrant curry leaves.' },
+
+  { productId: 'AFC-125', productName: 'Fresh Lime Juice', category: 'Beverages', price: 60, availability: AVAILABILITY.AVAILABLE, isVeg: true, imageUrl: '/assets/food/beverages.svg', description: 'Freshly squeezed chilled lime cooler lightly sweetened and served over crushed ice.' },
+  { productId: 'AFC-126', productName: 'Mint Lemon Cooler', category: 'Beverages', price: 80, availability: AVAILABILITY.AVAILABLE, isVeg: true, imageUrl: '/assets/food/beverages.svg', description: 'Refreshing muddled garden mint, fresh lime, sparkling soda, and black salt.' },
+  { productId: 'AFC-127', productName: 'Alphonso Mango Lassi', category: 'Beverages', price: 110, availability: AVAILABILITY.UNAVAILABLE, isVeg: true, imageUrl: '/assets/food/beverages.svg', description: 'Thick churned curd blended with ripe Alphonso mango pulp and crushed cardamom.' },
+  { productId: 'AFC-128', productName: 'Rose Badam Milk', category: 'Beverages', price: 95, availability: AVAILABILITY.AVAILABLE, isVeg: true, imageUrl: '/assets/food/beverages.svg', description: 'Chilled creamy milk infused with rose syrup, almond slivers, and soaked basil seeds.' },
+];
+
+export async function seedInitialDatabase() {
+  // 1. Default Owner Admin User
+  const existingAdmin = await User.findOne({ adminId: env.adminDefaultId });
+  if (!existingAdmin) {
+    const passwordHash = await bcrypt.hash(env.adminDefaultPassword, 10);
+    await User.create({
+      adminId: env.adminDefaultId,
+      name: 'Altaf Owner Admin',
+      role: 'OWNER',
+      passwordHash,
+    });
+  }
+
+  // 2. Default Restaurant Settings
+  let settings = await Setting.findOne({ key: 'restaurant' });
+  if (!settings) {
+    settings = await Setting.create({ key: 'restaurant' });
+  }
+
+  // 3. Tables 01 - 06
+  for (let num = 1; num <= TABLE_COUNT; num += 1) {
+    const exists = await Table.exists({ tableNumber: num });
+    if (!exists) {
+      await Table.create({
+        tableNumber: num,
+        capacity: TABLE_CAPACITY,
+        occupancyStatus: TABLE_OCCUPANCY.AVAILABLE,
+        qrPath: `/order?table=${num}`,
+      });
+    }
+  }
+
+  // 4. Categories & Products (only if empty so admin changes persist)
+  const categoryCount = await Category.countDocuments();
+  let categoryMap = new Map();
+
+  if (categoryCount === 0) {
+    for (let i = 0; i < INITIAL_CATEGORIES.length; i += 1) {
+      const name = INITIAL_CATEGORIES[i];
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const created = await Category.create({ name, slug, sortOrder: i + 1 });
+      categoryMap.set(name, created);
+    }
+  } else {
+    const allCats = await Category.find();
+    allCats.forEach((c) => categoryMap.set(c.name, c));
+  }
+
+  const productCount = await Product.countDocuments();
+  if (productCount === 0) {
+    const createdProducts = [];
+    for (const item of SEED_PRODUCTS) {
+      const cat = categoryMap.get(item.category);
+      if (!cat) continue;
+      const doc = await Product.create({
+        productId: item.productId,
+        productName: item.productName,
+        description: item.description,
+        categoryId: cat._id,
+        price: item.price,
+        imageUrl: item.imageUrl,
+        cloudinaryPublicId: '',
+        availability: item.availability,
+        isVisible: true,
+        isVeg: item.isVeg,
+      });
+      createdProducts.push(doc);
+    }
+
+    // 5. Initial Sample Orders if none exist yet
+    const orderCount = await Order.countDocuments();
+    if (orderCount === 0 && createdProducts.length >= 26) {
+      const byId = new Map(createdProducts.map((p) => [p.productId, p]));
+      const snap = (pid, qty) => {
+        const p = byId.get(pid);
+        return {
+          product: p._id,
+          productId: p.productId,
+          productName: p.productName,
+          categoryName: SEED_PRODUCTS.find((s) => s.productId === pid)?.category || '',
+          unitPrice: p.price,
+          quantity: qty,
+          lineTotal: p.price * qty,
+        };
+      };
+
+      const sampleOrders = [
+        {
+          orderCode: '#5612',
+          tableNumber: 3,
+          items: [snap('AFC-104', 1), snap('AFC-110', 2)],
+          paymentMethod: PAYMENT_METHODS.CASH,
+          paymentStatus: PAYMENT_STATUS.PENDING,
+          orderStatus: ORDER_STATUS.NEW,
+          customerNote: 'Medium spice level',
+        },
+        {
+          orderCode: '#5609',
+          tableNumber: 1,
+          items: [snap('AFC-101', 2), snap('AFC-116', 1), snap('AFC-125', 2)],
+          paymentMethod: PAYMENT_METHODS.UPI,
+          paymentStatus: PAYMENT_STATUS.PENDING,
+          orderStatus: ORDER_STATUS.PREPARING,
+          customerNote: '',
+        },
+        {
+          orderCode: '#5607',
+          tableNumber: 2,
+          items: [snap('AFC-113', 1), snap('AFC-119', 1)],
+          paymentMethod: PAYMENT_METHODS.CASH,
+          paymentStatus: PAYMENT_STATUS.PAID,
+          orderStatus: ORDER_STATUS.READY,
+          customerNote: 'Extra mint chutney',
+          paidAt: new Date(),
+        },
+      ];
+
+      for (const ord of sampleOrders) {
+        const totalAmount = ord.items.reduce((s, i) => s + i.lineTotal, 0);
+        await Order.create({ ...ord, totalAmount });
+        await Table.updateOne(
+          { tableNumber: ord.tableNumber },
+          { $set: { occupancyStatus: TABLE_OCCUPANCY.HAS_ACTIVE_ORDER } }
+        );
+      }
+    }
+  }
+}

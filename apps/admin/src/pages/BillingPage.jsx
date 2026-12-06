@@ -1,0 +1,169 @@
+import React, { useMemo, useState } from 'react';
+import { CheckCircle2, Printer, Receipt, Search, X } from 'lucide-react';
+import { formatCurrency, formatOrderDateTime, formatTableLabel } from '../../../../shared/utils/formatters.js';
+import BrandLogo from '../components/BrandLogo';
+import EmptyState from '../components/EmptyState';
+import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadges';
+import { useAdmin } from '../context/AdminContext';
+
+export default function BillingPage() {
+  const { orders, settings, markOrderPaid } = useAdmin();
+  const [tab, setTab] = useState('pending');
+  const [search, setSearch] = useState('');
+  const [billOrder, setBillOrder] = useState(null);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (o.orderStatus === 'CANCELLED' && tab === 'pending') return false;
+      const matchTab =
+        tab === 'all' ||
+        (tab === 'pending' && o.paymentStatus === 'PENDING') ||
+        (tab === 'paid' && o.paymentStatus === 'PAID');
+      const matchQ =
+        !q ||
+        o.orderCode.toLowerCase().includes(q) ||
+        formatTableLabel(o.tableNumber).toLowerCase().includes(q);
+      return matchTab && matchQ;
+    });
+  }, [orders, tab, search]);
+
+  const pendingCash = orders
+    .filter((o) => o.paymentStatus === 'PENDING' && o.orderStatus !== 'CANCELLED' && o.paymentMethod === 'CASH')
+    .reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+
+  const pendingUpi = orders
+    .filter((o) => o.paymentStatus === 'PENDING' && o.orderStatus !== 'CANCELLED' && o.paymentMethod === 'UPI')
+    .reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+
+  return (
+    <div>
+      <div className="kpi-grid no-print" style={{ marginBottom: '1.15rem' }}>
+        <div className="card kpi-card">
+          <div className="kpi-card__label">Pending Cash Counter</div>
+          <div className="kpi-card__value">{formatCurrency(pendingCash)}</div>
+          <div className="kpi-card__sub">Verify order code before marking Paid</div>
+        </div>
+        <div className="card kpi-card">
+          <div className="kpi-card__label">Pending UPI Verification</div>
+          <div className="kpi-card__value">{formatCurrency(pendingUpi)}</div>
+          <div className="kpi-card__sub">Confirm UPI receipt before marking Paid</div>
+        </div>
+        <div className="card kpi-card">
+          <div className="kpi-card__label">Paid Bills</div>
+          <div className="kpi-card__value">{orders.filter((o) => o.paymentStatus === 'PAID').length}</div>
+          <div className="kpi-card__sub">Completed settlements</div>
+        </div>
+      </div>
+
+      <div className="card no-print" style={{ padding: '1rem 1.15rem', marginBottom: '1.15rem', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.8rem' }}>
+        <div className="availability-pills">
+          <button type="button" className={`filter-pill ${tab === 'pending' ? 'filter-pill--active' : ''}`} onClick={() => setTab('pending')}>Pending Payments</button>
+          <button type="button" className={`filter-pill ${tab === 'paid' ? 'filter-pill--active' : ''}`} onClick={() => setTab('paid')}>Paid Bills</button>
+          <button type="button" className={`filter-pill ${tab === 'all' ? 'filter-pill--active' : ''}`} onClick={() => setTab('all')}>All Orders</button>
+        </div>
+        <div className="search-input-wrap" style={{ maxWidth: 260 }}>
+          <Search size={16} className="search-input-wrap__icon" />
+          <input type="search" className="input-field search-input-wrap__input" placeholder="Search #code or Table..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState icon={Receipt} title="No matching bills" description="Bills matching the active payment filter will appear here." />
+      ) : (
+        <div className="card no-print" style={{ overflow: 'hidden' }}>
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Order Code</th>
+                  <th>Table</th>
+                  <th>Items</th>
+                  <th>Total</th>
+                  <th>Method</th>
+                  <th>Payment</th>
+                  <th>Kitchen</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((ord) => (
+                  <tr key={ord._id}>
+                    <td>
+                      <strong>{ord.orderCode}</strong>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--color-muted)' }}>{formatOrderDateTime(ord.createdAt)}</div>
+                    </td>
+                    <td>{formatTableLabel(ord.tableNumber)}</td>
+                    <td style={{ maxWidth: 240 }}>{ord.items.map((i) => `${i.productName} ×${i.quantity}`).join(', ')}</td>
+                    <td><strong>{formatCurrency(ord.totalAmount)}</strong></td>
+                    <td><span className="badge badge-gold">{ord.paymentMethod}</span></td>
+                    <td><PaymentStatusBadge status={ord.paymentStatus} /></td>
+                    <td><OrderStatusBadge status={ord.orderStatus} /></td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+                        {ord.paymentStatus === 'PENDING' && ord.orderStatus !== 'CANCELLED' ? (
+                          <button type="button" className="btn btn-success btn-sm" onClick={() => markOrderPaid(ord._id)}>
+                            <CheckCircle2 size={14} /> Mark Paid
+                          </button>
+                        ) : null}
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => setBillOrder(ord)}>
+                          <Printer size={14} /> Bill
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {billOrder ? (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card modal-card--sm">
+            <div className="modal-header no-print">
+              <h3 className="modal-title">Receipt — {billOrder.orderCode}</h3>
+              <button type="button" className="modal-close-btn" onClick={() => setBillOrder(null)}><X size={18} /></button>
+            </div>
+            <div className="modal-body" style={{ background: '#fff' }}>
+              <div style={{ textAlign: 'center', marginBottom: '0.9rem', paddingBottom: '0.8rem', borderBottom: '1px dashed #ccc' }}>
+                <BrandLogo size="sm" />
+                <div style={{ fontSize: '0.78rem', color: 'var(--color-muted)', marginTop: 6 }}>{settings?.address}</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--color-muted)' }}>Tel: {settings?.phone}</div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: 4 }}><span>Order:</span><strong>{billOrder.orderCode}</strong></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: 4 }}><span>Table:</span><strong>{formatTableLabel(billOrder.tableNumber)}</strong></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: 10 }}><span>Date:</span><span>{formatOrderDateTime(billOrder.createdAt)}</span></div>
+              <div style={{ borderTop: '1px dashed #ccc', borderBottom: '1px dashed #ccc', padding: '0.6rem 0', marginBottom: '0.75rem' }}>
+                {billOrder.items.map((item, idx) => (
+                  <div key={`${item.productId}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', marginBottom: 4 }}>
+                    <span>{item.productName} × {item.quantity} ({formatCurrency(item.unitPrice)})</span>
+                    <strong>{formatCurrency(item.lineTotal)}</strong>
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-burgundy-dark)' }}>
+                <span>Total</span><span>{formatCurrency(billOrder.totalAmount)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, fontSize: '0.84rem' }}>
+                <span>Payment: {billOrder.paymentMethod}</span>
+                <PaymentStatusBadge status={billOrder.paymentStatus} />
+              </div>
+            </div>
+            <div className="modal-footer no-print">
+              {billOrder.paymentStatus === 'PENDING' && billOrder.orderStatus !== 'CANCELLED' ? (
+                <button type="button" className="btn btn-success" onClick={async () => { const u = await markOrderPaid(billOrder._id); setBillOrder(u); }}>
+                  <CheckCircle2 size={15} /> Mark Paid
+                </button>
+              ) : null}
+              <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+                <Printer size={15} /> Print Bill
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
