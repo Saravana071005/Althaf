@@ -17,40 +17,44 @@
   gap: 0.65rem;
 }
 
-.availability-hero {
-  background: linear-gradient(155deg, var(--color-burgundy-dark) 0%, var(--color-burgundy) 75%);
-  color: var(--color-cream);
-  padding: 2.35rem 0 2.6rem;
-  border-bottom: 3px solid var(--color-gold);
+.avail-overview-section {
+  margin-bottom: 1.25rem;
 }
 
-.availability-hero__grid {
+.availability-overview__grid {
   display: grid;
-  gap: 1.5rem;
-  align-items: center;
+  gap: 1.25rem;
+  align-items: stretch;
 }
 
 @media (min-width: 900px) {
-  .availability-hero__grid {
+  .availability-overview__grid {
     grid-template-columns: 1.3fr 0.95fr;
   }
 }
 
-.availability-hero__title {
-  margin: 0.5rem 0 0.65rem;
+.availability-overview__card {
+  padding: 1.3rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.availability-overview__title {
+  margin: 0.55rem 0 0.5rem;
   font-family: var(--font-display);
-  font-size: clamp(1.85rem, 3.8vw, 2.65rem);
-  line-height: 1.15;
-  color: #ffffff;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  line-height: 1.18;
+  color: var(--color-burgundy-dark);
 }
 
 .availability-hero__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.8rem 1.25rem;
-  margin-top: 0.95rem;
-  font-size: 0.88rem;
-  color: rgba(245, 235, 217, 0.9);
+  gap: 0.7rem 1.15rem;
+  margin-top: 0.85rem;
+  font-size: 0.86rem;
+  color: var(--color-charcoal-soft);
 }
 
 .availability-hero__meta span {
@@ -63,27 +67,28 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.7rem;
-  margin-top: 1.25rem;
+  margin-top: 1.15rem;
 }
 
 .avail-stat-pill {
   padding: 0.72rem 0.85rem;
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(245, 235, 217, 0.22);
+  background: var(--color-ivory);
+  border: 1px solid var(--color-border-strong);
 }
 
 .avail-stat-pill strong {
   display: block;
   font-size: 1.35rem;
   font-family: var(--font-display);
-  color: #ffffff;
+  color: var(--color-burgundy-dark);
   line-height: 1.1;
 }
 
 .avail-stat-pill span {
   font-size: 0.75rem;
-  color: rgba(245, 235, 217, 0.84);
+  color: var(--color-muted);
+  font-weight: 600;
 }
 
 .location-demo-card {

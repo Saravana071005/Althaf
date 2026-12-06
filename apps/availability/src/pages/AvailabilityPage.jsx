@@ -20,6 +20,7 @@ import { AVAILABILITY } from '../../../../shared/constants/availability.js';
 import { BRAND, DEMO_LOCALITIES } from '../../../../shared/constants/brand.js';
 import { formatCurrency, resolveImageUrl } from '../../../../shared/utils/formatters.js';
 import { API_BASE_URL, createRealtimeSocket, fetchAvailabilityPayload } from '../api/client';
+import HeroSection from '../components/HeroSection';
 
 function AvailabilityBadge({ availability }) {
   if (availability === AVAILABILITY.UNAVAILABLE) {
@@ -129,143 +130,137 @@ export default function AvailabilityPage() {
         </div>
       </header>
 
-      <section className="availability-hero">
-        <div className="container availability-hero__grid">
-          <div>
-            <span
-              style={{
-                display: 'inline-flex',
-                padding: '0.32rem 0.85rem',
-                borderRadius: 999,
-                background: 'rgba(212,175,55,0.16)',
-                border: '1px solid rgba(212,175,55,0.45)',
-                color: 'var(--color-gold-bright)',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-              }}
-            >
-              Synced Live from Kitchen • Discovery Only
-            </span>
-            <h1 className="availability-hero__title">Check Today&apos;s Food Availability</h1>
-            <p style={{ margin: 0, color: 'rgba(245,235,217,0.88)', maxWidth: '54ch' }}>
-              Verify which dishes are currently available at{' '}
-              <strong>{restaurant?.restaurantName || BRAND.name}</strong> before visiting for dine-in. No online ordering, delivery, or takeaway is offered here.
-            </p>
-
-            <div className="availability-hero__meta">
-              <span><MapPin size={15} color="#d4af37" /> {restaurant?.address || BRAND.defaultAddress}</span>
-              <span><Clock size={15} color="#d4af37" /> {restaurant?.openingHours || BRAND.defaultHours}</span>
-              <span><Phone size={15} color="#d4af37" /> {restaurant?.phone || BRAND.defaultPhone}</span>
-            </div>
-
-            <div className="availability-stats-row">
-              <div className="avail-stat-pill">
-                <strong>{summary.available}</strong>
-                <span>Available Now</span>
-              </div>
-              <div className="avail-stat-pill">
-                <strong>{summary.limited}</strong>
-                <span>Limited Stock</span>
-              </div>
-              <div className="avail-stat-pill">
-                <strong>{summary.unavailable}</strong>
-                <span>Unavailable</span>
-              </div>
-            </div>
-          </div>
-
-          <aside className="location-demo-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
-              <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.15rem', color: 'var(--color-burgundy-dark)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <MapPin size={18} color="#6e1423" /> {radiusKm} KM Service Radius
-              </h2>
-              <span className="badge badge-gold">Info UI</span>
-            </div>
-
-            <div style={{ fontSize: '0.84rem', color: 'var(--color-charcoal-soft)' }}>
-              <strong>Location:</strong> {restaurant?.address || BRAND.defaultAddress}
-            </div>
-
-            <div className="radius-meter">
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontWeight: 700 }}>
-                <span>Dine-In Reach</span>
-                <span style={{ color: 'var(--color-burgundy)' }}>{radiusKm} KM Radius</span>
-              </div>
-              <div className="radius-meter__bar">
-                <div
-                  className="radius-meter__fill"
-                  style={{
-                    width: selectedLocality ? `${Math.min(100, Math.round((selectedLocality.distanceKm / 4) * 100))}%` : '50%',
-                    backgroundColor: !selectedLocality ? '#c69749' : withinRadius ? '#15803d' : '#b91c1c',
-                  }}
-                />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              style={{ width: '100%' }}
-              onClick={() => {
-                setShowLocalityPicker(true);
-                if (!selectedLocality) setSelectedLocality(DEMO_LOCALITIES[1]);
-              }}
-            >
-              <Navigation size={15} /> Check My Distance
-            </button>
-
-            {showLocalityPicker ? (
-              <div style={{ marginTop: '0.8rem' }}>
-                <label htmlFor="loc-select" className="form-label" style={{ fontSize: '0.78rem' }}>
-                  Select Nearby Area:
-                </label>
-                <select
-                  id="loc-select"
-                  className="select-field"
-                  style={{ padding: '0.45rem 0.65rem', fontSize: '0.86rem' }}
-                  value={selectedLocality?.id || ''}
-                  onChange={(e) => setSelectedLocality(DEMO_LOCALITIES.find((l) => l.id === e.target.value) || null)}
-                >
-                  {DEMO_LOCALITIES.map((loc) => (
-                    <option key={loc.id} value={loc.id}>{loc.name} — {loc.distanceKm} km</option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-
-            {selectedLocality ? (
-              <div
-                style={{
-                  marginTop: '0.75rem',
-                  padding: '0.65rem 0.8rem',
-                  borderRadius: 'var(--radius-sm)',
-                  background: withinRadius ? 'var(--status-available-bg)' : 'var(--status-unavailable-bg)',
-                  color: withinRadius ? 'var(--status-available-text)' : 'var(--status-unavailable-text)',
-                  fontSize: '0.84rem',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                {withinRadius ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
-                <span>
-                  {selectedLocality.name} ({selectedLocality.distanceKm} km) —{' '}
-                  {withinRadius ? `Within ${radiusKm} KM area!` : `Outside ${radiusKm} KM radius.`}
-                </span>
-              </div>
-            ) : null}
-
-            <p style={{ margin: '0.7rem 0 0', fontSize: '0.75rem', color: 'var(--color-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
-              <Info size={13} /> Reference distance checker without automatic GPS prompts.
-            </p>
-          </aside>
-        </div>
-      </section>
+      <HeroSection restaurant={restaurant} />
 
       <main className="container" style={{ padding: '1.65rem 1rem 3.5rem', flex: 1 }}>
+        <section className="avail-overview-section">
+          <div className="availability-overview__grid">
+            <div className="card availability-overview__card">
+              <div>
+                <span className="badge badge-gold">
+                  Synced Live from Kitchen • Discovery Only
+                </span>
+                <h2 className="availability-overview__title">Check Today&apos;s Food Availability</h2>
+                <p style={{ margin: 0, color: 'var(--color-muted)', maxWidth: '54ch', fontSize: '0.94rem' }}>
+                  Verify which dishes are currently available at{' '}
+                  <strong style={{ color: 'var(--color-burgundy-dark)' }}>
+                    {restaurant?.restaurantName || BRAND.name}
+                  </strong>{' '}
+                  before visiting for dine-in. No online ordering, delivery, or takeaway is offered here.
+                </p>
+
+                <div className="availability-hero__meta">
+                  <span><MapPin size={15} color="#6e1423" /> {restaurant?.address || BRAND.defaultAddress}</span>
+                  <span><Clock size={15} color="#6e1423" /> {restaurant?.openingHours || BRAND.defaultHours}</span>
+                  <span><Phone size={15} color="#6e1423" /> {restaurant?.phone || BRAND.defaultPhone}</span>
+                </div>
+              </div>
+
+              <div className="availability-stats-row">
+                <div className="avail-stat-pill">
+                  <strong>{summary.available}</strong>
+                  <span>Available Now</span>
+                </div>
+                <div className="avail-stat-pill">
+                  <strong>{summary.limited}</strong>
+                  <span>Limited Stock</span>
+                </div>
+                <div className="avail-stat-pill">
+                  <strong>{summary.unavailable}</strong>
+                  <span>Unavailable</span>
+                </div>
+              </div>
+            </div>
+
+            <aside className="location-demo-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+                <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.15rem', color: 'var(--color-burgundy-dark)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <MapPin size={18} color="#6e1423" /> {radiusKm} KM Service Radius
+                </h2>
+                <span className="badge badge-gold">Info UI</span>
+              </div>
+
+              <div style={{ fontSize: '0.84rem', color: 'var(--color-charcoal-soft)' }}>
+                <strong>Location:</strong> {restaurant?.address || BRAND.defaultAddress}
+              </div>
+
+              <div className="radius-meter">
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontWeight: 700 }}>
+                  <span>Dine-In Reach</span>
+                  <span style={{ color: 'var(--color-burgundy)' }}>{radiusKm} KM Radius</span>
+                </div>
+                <div className="radius-meter__bar">
+                  <div
+                    className="radius-meter__fill"
+                    style={{
+                      width: selectedLocality ? `${Math.min(100, Math.round((selectedLocality.distanceKm / 4) * 100))}%` : '50%',
+                      backgroundColor: !selectedLocality ? '#c69749' : withinRadius ? '#15803d' : '#b91c1c',
+                    }}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ width: '100%' }}
+                onClick={() => {
+                  setShowLocalityPicker(true);
+                  if (!selectedLocality) setSelectedLocality(DEMO_LOCALITIES[1]);
+                }}
+              >
+                <Navigation size={15} /> Check My Distance
+              </button>
+
+              {showLocalityPicker ? (
+                <div style={{ marginTop: '0.8rem' }}>
+                  <label htmlFor="loc-select" className="form-label" style={{ fontSize: '0.78rem' }}>
+                    Select Nearby Area:
+                  </label>
+                  <select
+                    id="loc-select"
+                    className="select-field"
+                    style={{ padding: '0.45rem 0.65rem', fontSize: '0.86rem' }}
+                    value={selectedLocality?.id || ''}
+                    onChange={(e) => setSelectedLocality(DEMO_LOCALITIES.find((l) => l.id === e.target.value) || null)}
+                  >
+                    {DEMO_LOCALITIES.map((loc) => (
+                      <option key={loc.id} value={loc.id}>{loc.name} — {loc.distanceKm} km</option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              {selectedLocality ? (
+                <div
+                  style={{
+                    marginTop: '0.75rem',
+                    padding: '0.65rem 0.8rem',
+                    borderRadius: 'var(--radius-sm)',
+                    background: withinRadius ? 'var(--status-available-bg)' : 'var(--status-unavailable-bg)',
+                    color: withinRadius ? 'var(--status-available-text)' : 'var(--status-unavailable-text)',
+                    fontSize: '0.84rem',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  {withinRadius ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+                  <span>
+                    {selectedLocality.name} ({selectedLocality.distanceKm} km) —{' '}
+                    {withinRadius ? `Within ${radiusKm} KM area!` : `Outside ${radiusKm} KM radius.`}
+                  </span>
+                </div>
+              ) : null}
+
+              <p style={{ margin: '0.7rem 0 0', fontSize: '0.75rem', color: 'var(--color-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                <Info size={13} /> Reference distance checker without automatic GPS prompts.
+              </p>
+            </aside>
+          </div>
+        </section>
+
         {apiError ? (
           <div className="card" style={{ padding: '0.9rem 1rem', marginBottom: '1rem', background: '#fee2e2', color: '#b91c1c', fontWeight: 600 }}>
             Shared Backend Connection Notice: {apiError}
