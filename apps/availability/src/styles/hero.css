@@ -1,231 +1,56 @@
-/* Cinematic Black Obsidian Hero Styles — Scoped exclusively to HeroSection */
+/* Full-Screen Pure Black & Metallic Gold 3D Scroll Hero */
 
-.hero-cinema {
+.hero-3d-stage {
   position: relative;
   width: 100%;
+  height: 100svh;
+  min-height: 540px;
   overflow: hidden;
-  background-color: #050505;
+  background-color: #000000;
   color: #ffffff;
-  border-bottom: 2px solid rgba(198, 151, 73, 0.35);
-  padding: clamp(1.1rem, 3vh, 2.15rem) 0 clamp(2.1rem, 4.5vh, 3.2rem);
-  --hero-parallax-glow: 0px;
-  --hero-parallax-bowl: 0px;
-  --hero-parallax-particles: 0px;
-  --hero-jiggle-y: 0px;
-  --hero-jiggle-rot: 0deg;
 }
 
-.hero-cinema__ambient {
+.hero-3d-backdrop-aura {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  z-index: 1;
   background:
-    radial-gradient(ellipse 64% 52% at 50% 42%, rgba(214, 122, 34, 0.14) 0%, rgba(110, 20, 35, 0.12) 38%, rgba(5, 5, 5, 0) 74%),
-    radial-gradient(ellipse 90% 40% at 50% 100%, rgba(198, 151, 73, 0.07) 0%, rgba(5, 5, 5, 0) 65%);
+    radial-gradient(ellipse 60% 48% at 50% 44%, rgba(224, 154, 48, 0.14) 0%, rgba(122, 18, 34, 0.14) 38%, rgba(0, 0, 0, 0) 76%),
+    radial-gradient(ellipse 85% 32% at 50% 94%, rgba(212, 175, 55, 0.08) 0%, rgba(0, 0, 0, 0) 72%);
 }
 
-.hero-cinema__container {
+.hero-3d-canvas {
   position: relative;
   z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.hero-stage {
-  position: relative;
-  width: min(560px, 100%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding-top: clamp(0.4rem, 1.5vh, 1.1rem);
-}
-
-/* Warm amber-orange + bronze + subtle burgundy rim light behind food stage */
-.hero-stage__glow {
-  position: absolute;
-  top: 44%;
-  left: 50%;
-  width: clamp(260px, 52vw, 440px);
-  height: clamp(260px, 52vw, 440px);
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(
-    circle,
-    rgba(245, 162, 54, 0.28) 0%,
-    rgba(198, 120, 42, 0.18) 38%,
-    rgba(110, 20, 35, 0.16) 62%,
-    rgba(5, 5, 5, 0) 78%
-  );
-  transform: translate3d(-50%, calc(-50% + var(--hero-parallax-glow)), 0);
-  will-change: transform;
-  animation: heroGlowIn 950ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-/* Central matte-black ceramic bowl anchor */
-.hero-bowl-frame {
-  position: relative;
-  z-index: 2;
-  width: clamp(220px, 27vw, 315px);
-  aspect-ratio: 682 / 1024;
-  transform: translate3d(0, var(--hero-parallax-bowl), 0);
-  will-change: transform;
-  animation: heroBowlEnter 820ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.hero-bowl-image {
   width: 100%;
   height: 100%;
-  object-fit: cover;
   display: block;
-  user-select: none;
-  -webkit-user-drag: none;
-  /* Soft radial feather blends studio backdrop seamlessly into #050505 */
-  -webkit-mask-image: radial-gradient(
-    ellipse 82% 88% at 50% 51%,
-    #000000 66%,
-    rgba(0, 0, 0, 0.9) 82%,
-    rgba(0, 0, 0, 0) 99%
-  );
-  mask-image: radial-gradient(
-    ellipse 82% 88% at 50% 51%,
-    #000000 66%,
-    rgba(0, 0, 0, 0.9) 82%,
-    rgba(0, 0, 0, 0) 99%
-  );
-  filter: contrast(1.03) saturate(1.06);
+  touch-action: pan-y;
 }
 
-.hero-bowl-vignette {
-  position: absolute;
-  inset: -1px;
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, #050505 0%, rgba(5, 5, 5, 0) 12%, rgba(5, 5, 5, 0) 94%, #050505 100%),
-    linear-gradient(90deg, #050505 0%, rgba(5, 5, 5, 0) 12%, rgba(5, 5, 5, 0) 88%, #050505 100%);
-}
-
-.hero-bowl-reflection {
-  width: clamp(160px, 24vw, 240px);
-  height: 18px;
-  margin-top: -10px;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(198, 151, 73, 0.24) 0%,
-    rgba(198, 120, 42, 0.1) 45%,
-    rgba(5, 5, 5, 0) 75%
-  );
-}
-
-/* Rising translucent steam wisps */
-.hero-steam-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-}
-
-.hero-steam-wisp {
-  position: absolute;
-  bottom: 42%;
-  width: 68px;
-  height: 150px;
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse at 50% 60%,
-    rgba(255, 244, 224, 0.16) 0%,
-    rgba(244, 210, 165, 0.08) 45%,
-    rgba(5, 5, 5, 0) 75%
-  );
-  filter: blur(14px);
-  will-change: transform, opacity;
-}
-
-.hero-steam-wisp--1 {
-  left: 36%;
-  animation: heroSteamRiseLeft 6.2s ease-in-out infinite;
-}
-
-.hero-steam-wisp--2 {
-  left: 52%;
-  animation: heroSteamRiseRight 7.1s ease-in-out 1.4s infinite;
-}
-
-.hero-steam-wisp--3 {
-  left: 42%;
-  width: 82px;
-  height: 170px;
-  animation: heroSteamRiseCenter 7.8s ease-in-out 2.6s infinite;
-}
-
-.hero-steam-wisp--4 {
-  left: 57%;
-  width: 58px;
-  height: 135px;
-  animation: heroSteamRiseLeft 6.8s ease-in-out 3.5s infinite;
-}
-
-/* Floating grains & crisp ingredient particles around bowl */
-.hero-particles-layer {
+.hero-3d-overlay {
   position: absolute;
   inset: 0;
   z-index: 4;
   pointer-events: none;
-  transform: translate3d(0, var(--hero-parallax-particles), 0);
-  will-change: transform;
-  animation: heroParticlesFadeIn 1050ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
-}
-
-.hero-particle-anchor {
-  position: absolute;
-  transform: translate3d(
-      -50%,
-      calc(-50% + (var(--hero-jiggle-y) * var(--jiggle-weight, 1))),
-      0
-    )
-    rotate(calc(var(--hero-jiggle-rot) * var(--jiggle-weight, 1)));
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-.hero-particle-float {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72));
-  will-change: transform;
+  justify-content: flex-end;
+  padding: 5.5rem 1.25rem clamp(1.35rem, 4vh, 2.65rem);
+  text-align: center;
 }
 
-.hero-particle-float--a {
-  animation: heroFloatA var(--float-dur, 6.4s) ease-in-out var(--float-delay, 0s) infinite;
-}
-
-.hero-particle-float--b {
-  animation: heroFloatB var(--float-dur, 7.1s) ease-in-out var(--float-delay, 0s) infinite;
-}
-
-.hero-particle-float--c {
-  animation: heroFloatC var(--float-dur, 6.2s) ease-in-out var(--float-delay, 0s) infinite;
-}
-
-.hero-spice-ember {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #f6c25b 0%, #c87424 70%, transparent 100%);
-  opacity: 0.85;
-}
-
-/* Brand lockup directly underneath the fried rice bowl */
+/* Brand lockup placed gracefully below the lower portion of the bowl composition */
 .hero-brand-lockup {
   position: relative;
   z-index: 5;
-  margin-top: clamp(0.35rem, 1.2vh, 0.75rem);
-  animation: heroTitleEnter 850ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+  max-width: min(680px, 100%);
+  padding: 0.45rem 0.9rem;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0) 82%);
+  will-change: transform;
 }
 
 .hero-brand-title {
@@ -233,208 +58,143 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.22rem;
 }
 
 .hero-brand-top {
   font-family: var(--font-display);
-  font-size: clamp(2.65rem, 6.4vw, 4.75rem);
+  font-size: clamp(2.55rem, 6.2vw, 4.65rem);
   font-weight: 800;
-  line-height: 0.96;
-  letter-spacing: 0.1em;
-  color: #ffffff;
-  text-shadow:
-    0 2px 22px rgba(212, 160, 72, 0.34),
-    0 0 42px rgba(138, 60, 24, 0.28);
+  line-height: 0.94;
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+  color: #e6bf6b;
+  background: linear-gradient(180deg, #fff0c2 0%, #dfae4e 48%, #a86c1f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 20px rgba(212, 175, 55, 0.28))
+    drop-shadow(0 2px 32px rgba(128, 22, 38, 0.45));
 }
 
 .hero-brand-sub {
   font-family: var(--font-sans);
-  font-size: clamp(0.78rem, 1.6vw, 1.08rem);
+  font-size: clamp(0.76rem, 1.5vw, 1.02rem);
   font-weight: 700;
-  letter-spacing: 0.44em;
+  letter-spacing: 0.48em;
+  padding-left: 0.48em;
   text-transform: uppercase;
-  padding-left: 0.44em;
-  color: #dfae5a;
-  background: linear-gradient(90deg, #c69749 0%, #f3cf83 50%, #b97d38 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #f8f3eb;
+  text-shadow: 0 2px 14px rgba(128, 22, 38, 0.45);
 }
 
 .hero-brand-tagline {
-  margin: 0.72rem auto 0;
-  max-width: 48ch;
-  font-size: clamp(0.84rem, 1.5vw, 0.96rem);
-  color: rgba(245, 235, 217, 0.76);
+  margin: 0.65rem auto 0;
+  max-width: 50ch;
+  font-size: clamp(0.8rem, 1.4vw, 0.94rem);
+  color: rgba(245, 238, 225, 0.78);
   letter-spacing: 0.02em;
 }
 
-@keyframes heroGlowIn {
-  from {
-    opacity: 0;
-    transform: translate3d(-50%, -44%, 0) scale(0.86);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(-50%, calc(-50% + var(--hero-parallax-glow)), 0) scale(1);
-  }
+.hero-scroll-cue {
+  margin-top: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.36rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(15, 10, 12, 0.72);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  color: #e8c36e;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: opacity 220ms ease;
 }
 
-@keyframes heroBowlEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, var(--hero-parallax-bowl), 0) scale(1);
-  }
+.hero-scroll-cue__icon {
+  animation: heroBounceCue 1.8s ease-in-out infinite;
 }
 
-@keyframes heroParticlesFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes heroTitleEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes heroFloatA {
+@keyframes heroBounceCue {
   0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(var(--base-rot, 0deg));
+    transform: translateY(0);
   }
   50% {
-    transform: translate3d(4px, -10px, 0) rotate(calc(var(--base-rot, 0deg) + 6deg));
+    transform: translateY(4px);
   }
 }
 
-@keyframes heroFloatB {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(var(--base-rot, 0deg));
-  }
-  50% {
-    transform: translate3d(-6px, -8px, 0) rotate(calc(var(--base-rot, 0deg) - 7deg));
+/* Lazy loading indicator while Three.js chunk initializes */
+.hero-loader-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  z-index: 3;
+  padding-bottom: 6rem;
+}
+
+.hero-loader-ring {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid rgba(212, 175, 55, 0.18);
+  border-top-color: #e6bf6b;
+  border-right-color: #8c1d30;
+  animation: heroSpinLoader 1s linear infinite;
+}
+
+.hero-loader-text {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e6bf6b;
+}
+
+@keyframes heroSpinLoader {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-@keyframes heroFloatC {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(var(--base-rot, 0deg));
-  }
-  50% {
-    transform: translate3d(5px, 6px, 0) rotate(calc(var(--base-rot, 0deg) + 4deg));
-  }
+/* Graceful non-WebGL fallback stage */
+.hero-fallback-bowl {
+  position: relative;
+  z-index: 2;
+  width: clamp(210px, 28vw, 310px);
+  aspect-ratio: 682 / 1024;
+  margin: 4.5rem auto 0;
 }
 
-@keyframes heroSteamRiseLeft {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 26px, 0) scale(0.82) rotate(-6deg);
-  }
-  30% {
-    opacity: 0.72;
-  }
-  70% {
-    opacity: 0.4;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(-18px, -88px, 0) scale(1.26) rotate(5deg);
-  }
+.hero-fallback-bowl__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-mask-image: radial-gradient(ellipse 76% 84% at 50% 50%, #000 62%, rgba(0, 0, 0, 0) 99%);
+  mask-image: radial-gradient(ellipse 76% 84% at 50% 50%, #000 62%, rgba(0, 0, 0, 0) 99%);
 }
 
-@keyframes heroSteamRiseRight {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 22px, 0) scale(0.84) rotate(5deg);
-  }
-  32% {
-    opacity: 0.68;
-  }
-  75% {
-    opacity: 0.34;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(16px, -94px, 0) scale(1.28) rotate(-4deg);
-  }
-}
-
-@keyframes heroSteamRiseCenter {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 24px, 0) scale(0.86);
-  }
-  35% {
-    opacity: 0.64;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(4px, -104px, 0) scale(1.32);
-  }
-}
-
-/* Mobile optimizations: fewer particles, crisp framing, zero horizontal overflow */
 @media (max-width: 767px) {
-  .hero-cinema {
-    padding: 0.9rem 0 1.85rem;
-  }
-
-  .hero-bowl-frame {
-    width: clamp(205px, 58vw, 265px);
-  }
-
-  .hero-particle--desktop-only,
-  .hero-steam-wisp--desktop-only {
-    display: none;
-  }
-
-  .hero-steam-wisp {
-    filter: blur(10px);
-    height: 110px;
+  .hero-3d-overlay {
+    padding: 4.8rem 1rem 1.25rem;
   }
 
   .hero-brand-sub {
-    letter-spacing: 0.32em;
-    padding-left: 0.32em;
+    letter-spacing: 0.34em;
+    padding-left: 0.34em;
   }
 }
 
-/* Accessibility: respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
-  .hero-stage__glow,
-  .hero-bowl-frame,
-  .hero-particles-layer,
-  .hero-brand-lockup,
-  .hero-steam-wisp,
-  .hero-particle-float {
+  .hero-scroll-cue__icon,
+  .hero-loader-ring {
     animation: none !important;
-    transition: none !important;
-  }
-
-  .hero-particle-anchor {
-    transition: none !important;
-    transform: translate3d(-50%, -50%, 0) !important;
-  }
-
-  .hero-particle-float {
-    transform: rotate(var(--base-rot, 0deg)) !important;
-  }
-
-  .hero-steam-wisp {
-    opacity: 0.25;
   }
 }

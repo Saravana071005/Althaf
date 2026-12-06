@@ -46,6 +46,18 @@ export default function AvailabilityPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedLocality, setSelectedLocality] = useState(null);
   const [showLocalityPicker, setShowLocalityPicker] = useState(false);
+  const [availabilityRevealed, setAvailabilityRevealed] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  const handleHeroProgress = useCallback((progress) => {
+    setAvailabilityRevealed((prev) => {
+      if (progress >= 0.9 && !prev) return true;
+      if (progress < 0.84 && prev) return false;
+      return prev;
+    });
+  }, []);
 
   const loadLiveAvailability = useCallback(async () => {
     try {
@@ -106,7 +118,7 @@ export default function AvailabilityPage() {
   const hasFilters = searchQuery.trim() !== '' || selectedCategory !== 'ALL' || statusFilter !== 'all';
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--color-ivory)' }}>
+    <div className="avail-page-shell">
       <header className="avail-header">
         <div className="container avail-header__inner">
           <div className="brand-logo brand-logo--sm">
@@ -130,9 +142,14 @@ export default function AvailabilityPage() {
         </div>
       </header>
 
-      <HeroSection restaurant={restaurant} />
+      <HeroSection restaurant={restaurant} onProgressChange={handleHeroProgress} />
 
-      <main className="container" style={{ padding: '1.65rem 1rem 3.5rem', flex: 1 }}>
+      <main
+        id="availability-section"
+        className={`container avail-main-section ${
+          availabilityRevealed ? 'avail-main-section--revealed' : 'avail-main-section--waiting'
+        }`}
+      >
         <section className="avail-overview-section">
           <div className="availability-overview__grid">
             <div className="card availability-overview__card">
@@ -150,9 +167,9 @@ export default function AvailabilityPage() {
                 </p>
 
                 <div className="availability-hero__meta">
-                  <span><MapPin size={15} color="#6e1423" /> {restaurant?.address || BRAND.defaultAddress}</span>
-                  <span><Clock size={15} color="#6e1423" /> {restaurant?.openingHours || BRAND.defaultHours}</span>
-                  <span><Phone size={15} color="#6e1423" /> {restaurant?.phone || BRAND.defaultPhone}</span>
+                  <span><MapPin size={15} color="#d4af37" /> {restaurant?.address || BRAND.defaultAddress}</span>
+                  <span><Clock size={15} color="#d4af37" /> {restaurant?.openingHours || BRAND.defaultHours}</span>
+                  <span><Phone size={15} color="#d4af37" /> {restaurant?.phone || BRAND.defaultPhone}</span>
                 </div>
               </div>
 
@@ -175,7 +192,7 @@ export default function AvailabilityPage() {
             <aside className="location-demo-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
                 <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.15rem', color: 'var(--color-burgundy-dark)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <MapPin size={18} color="#6e1423" /> {radiusKm} KM Service Radius
+                  <MapPin size={18} color="#d4af37" /> {radiusKm} KM Service Radius
                 </h2>
                 <span className="badge badge-gold">Info UI</span>
               </div>
@@ -262,12 +279,12 @@ export default function AvailabilityPage() {
         </section>
 
         {apiError ? (
-          <div className="card" style={{ padding: '0.9rem 1rem', marginBottom: '1rem', background: '#fee2e2', color: '#b91c1c', fontWeight: 600 }}>
+          <div className="card" style={{ padding: '0.9rem 1rem', marginBottom: '1rem', background: 'var(--status-unavailable-bg)', borderColor: 'var(--status-unavailable-border)', color: 'var(--status-unavailable-text)', fontWeight: 600 }}>
             Shared Backend Connection Notice: {apiError}
           </div>
         ) : null}
 
-        <div className="card" style={{ padding: '0.85rem 1.05rem', marginBottom: '1.15rem', background: 'var(--color-gold-soft)', borderColor: 'rgba(198,151,73,0.45)', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', fontSize: '0.85rem', color: '#543809' }}>
+        <div className="card" style={{ padding: '0.85rem 1.05rem', marginBottom: '1.15rem', background: 'rgba(110, 20, 35, 0.22)', borderColor: 'rgba(212, 175, 55, 0.4)', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', fontSize: '0.85rem', color: '#f3cf83' }}>
           <span>
             <strong>Live Stock Feed:</strong> Connected to shared restaurant menu API
             {lastSyncedAt ? ` (Updated ${lastSyncedAt.toLocaleTimeString()})` : ''}.
