@@ -16,8 +16,8 @@
   pointer-events: none;
   z-index: 1;
   background:
-    radial-gradient(ellipse 60% 48% at 50% 44%, rgba(224, 154, 48, 0.14) 0%, rgba(122, 18, 34, 0.14) 38%, rgba(0, 0, 0, 0) 76%),
-    radial-gradient(ellipse 85% 32% at 50% 94%, rgba(212, 175, 55, 0.08) 0%, rgba(0, 0, 0, 0) 72%);
+    radial-gradient(ellipse 62% 50% at 50% 42%, rgba(255, 154, 36, 0.14) 0%, rgba(101, 13, 24, 0.18) 38%, rgba(0, 0, 0, 0) 76%),
+    radial-gradient(ellipse 85% 32% at 50% 94%, rgba(214, 166, 66, 0.09) 0%, rgba(0, 0, 0, 0) 72%);
 }
 
 .hero-3d-canvas {
@@ -68,13 +68,13 @@
   line-height: 0.94;
   letter-spacing: 0.14em;
   padding-left: 0.14em;
-  color: #e6bf6b;
-  background: linear-gradient(180deg, #fff0c2 0%, #dfae4e 48%, #a86c1f 100%);
+  color: #d6a642;
+  background: linear-gradient(180deg, #fff0c2 0%, #d6a642 52%, #9a6918 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 4px 20px rgba(212, 175, 55, 0.28))
-    drop-shadow(0 2px 32px rgba(128, 22, 38, 0.45));
+  filter: drop-shadow(0 4px 22px rgba(214, 166, 66, 0.34))
+    drop-shadow(0 2px 30px rgba(101, 13, 24, 0.58));
 }
 
 .hero-brand-sub {
@@ -84,8 +84,8 @@
   letter-spacing: 0.48em;
   padding-left: 0.48em;
   text-transform: uppercase;
-  color: #f8f3eb;
-  text-shadow: 0 2px 14px rgba(128, 22, 38, 0.45);
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(101, 13, 24, 0.6);
 }
 
 .hero-brand-tagline {

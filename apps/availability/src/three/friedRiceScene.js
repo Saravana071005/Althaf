@@ -1,5 +1,18 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  createGoldenSparkShower,
+  createVolumetricSteam,
+} from './backgroundAtmosphere.js';
+import {
+  createCeramicTextures,
+  createChickenTextures,
+  createEggTextures,
+  createObsidianPlinthTexture,
+  createRiceBedTextures,
+  createRiceGrainBumpTexture,
+  createVolumetricSmokeTexture,
+} from './proceduralTextures.js';
 
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -10,130 +23,103 @@ function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3);
 }
 
-// Deterministic PRNG so rice/ingredient clusters look natural yet stay repeatable on reverse scroll
 function seeded(index, salt = 1) {
   const s = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453123;
   return s - Math.floor(s);
 }
 
 function domeSurfaceY(radius) {
-  const norm = Math.min(1, radius / 1.48);
-  return 0.44 * (1 - norm * norm * 0.92) - 0.16;
+  const norm = Math.min(1, radius / 1.44);
+  return 0.45 * (1 - norm * norm * 0.94) - 0.16;
 }
 
-function createCeramicTextures() {
-  const size = 512;
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = size;
-  bumpCanvas.height = size;
-  const ctx = bumpCanvas.getContext('2d');
+function getCapabilityProfile(isMobile) {
+  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
+  const mem = typeof navigator !== 'undefined' ? navigator.deviceMemory || 4 : 4;
+  const isLowEnd = isMobile || cores <= 4 || mem <= 2;
 
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, size, size);
-
-  for (let i = 0; i < 9000; i += 1) {
-    const x = seeded(i, 11) * size;
-    const y = seeded(i, 23) * size;
-    const r = 0.6 + seeded(i, 37) * 1.9;
-    const tone = Math.floor(105 + seeded(i, 41) * 52);
-    ctx.fillStyle = `rgb(${tone},${tone},${tone})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
+  if (isMobile) {
+    return {
+      pixelRatioMax: cores <= 4 ? 1.25 : 1.5,
+      shadowSize: 512,
+      riceCount: cores <= 4 ? 460 : 640,
+      chickenCount: 22,
+      eggCount: 20,
+      herbCount: 18,
+      carrotCount: 16,
+      beanCount: 14,
+      scallionCount: 20,
+      chilliCount: 12,
+      spiceCount: 38,
+      sparkCount: 75,
+      steamCount: 18,
+    };
   }
 
-  // Subtle horizontal wheel-thrown ceramic rings
-  for (let y = 0; y < size; y += 6) {
-    ctx.fillStyle = `rgba(255,255,255,${(seeded(y, 53) * 0.045).toFixed(3)})`;
-    ctx.fillRect(0, y, size, 2);
-  }
-
-  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
-  bumpTex.wrapS = THREE.RepeatWrapping;
-  bumpTex.wrapT = THREE.RepeatWrapping;
-  bumpTex.repeat.set(2, 2);
-  return bumpTex;
+  return {
+    pixelRatioMax: isLowEnd ? 1.5 : 2,
+    shadowSize: isLowEnd ? 512 : 1024,
+    riceCount: isLowEnd ? 1100 : 1650,
+    chickenCount: isLowEnd ? 40 : 56,
+    eggCount: isLowEnd ? 34 : 48,
+    herbCount: isLowEnd ? 30 : 44,
+    carrotCount: isLowEnd ? 28 : 42,
+    beanCount: isLowEnd ? 26 : 36,
+    scallionCount: isLowEnd ? 32 : 48,
+    chilliCount: isLowEnd ? 22 : 32,
+    spiceCount: isLowEnd ? 64 : 96,
+    sparkCount: isLowEnd ? 110 : 170,
+    steamCount: isLowEnd ? 24 : 36,
+  };
 }
 
-function createRiceBedTexture() {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = '#733d14';
-  ctx.fillRect(0, 0, size, size);
-
-  const tones = ['#c8832d', '#e4ab4e', '#a1581c', '#f2cb79', '#6e2514', '#4e7a2b'];
-  for (let i = 0; i < 4200; i += 1) {
-    const x = seeded(i, 71) * size;
-    const y = seeded(i, 83) * size;
-    const rot = seeded(i, 97) * Math.PI;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.fillStyle = tones[i % tones.length];
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 5.5, 2.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-
-function createRadialGlowTexture(innerRgba, midRgba) {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  grad.addColorStop(0, innerRgba);
-  grad.addColorStop(0.45, midRgba);
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createBowlMesh(ceramicBump) {
-  // Lathe profile defining foot ring, stoneware curve, rounded rim, and deep interior basin
+function createBowlMesh(ceramicTextures) {
+  // Lathe profile with foot pedestal, curved stoneware body, rounded rim, and interior crease
   const profile = [
     new THREE.Vector2(0.0, -1.16),
-    new THREE.Vector2(0.7, -1.16),
-    new THREE.Vector2(0.75, -1.08),
-    new THREE.Vector2(0.95, -0.96),
-    new THREE.Vector2(1.25, -0.74),
-    new THREE.Vector2(1.52, -0.44),
-    new THREE.Vector2(1.66, -0.14),
-    new THREE.Vector2(1.71, 0.05),
-    new THREE.Vector2(1.66, 0.12),
-    new THREE.Vector2(1.57, 0.09),
-    new THREE.Vector2(1.48, -0.16),
-    new THREE.Vector2(1.24, -0.52),
-    new THREE.Vector2(0.84, -0.82),
+    new THREE.Vector2(0.72, -1.16),
+    new THREE.Vector2(0.76, -1.07),
+    new THREE.Vector2(0.96, -0.95),
+    new THREE.Vector2(1.26, -0.73),
+    new THREE.Vector2(1.53, -0.43),
+    new THREE.Vector2(1.67, -0.14),
+    new THREE.Vector2(1.72, 0.05),
+    new THREE.Vector2(1.67, 0.13),
+    new THREE.Vector2(1.56, 0.1),
+    new THREE.Vector2(1.47, -0.16),
+    new THREE.Vector2(1.22, -0.52),
+    new THREE.Vector2(0.82, -0.82),
     new THREE.Vector2(0.32, -0.94),
     new THREE.Vector2(0.0, -0.95),
   ];
 
-  const geom = new THREE.LatheGeometry(profile, 64);
+  const geom = new THREE.LatheGeometry(profile, 72);
+  // Add subtle ambient occlusion darkening toward interior basin and underside foot crease
+  const pos = geom.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 1) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    const r = Math.hypot(px, pos.getZ(i));
+    const rimShade = py > 0 ? 1.0 : Math.max(0.45, 0.72 + (py + 1.16) * 0.25);
+    const radialAO = r < 1.0 && py < -0.5 ? 0.58 : 1.0;
+    const tone = rimShade * radialAO;
+    colors[i * 3] = tone;
+    colors[i * 3 + 1] = tone;
+    colors[i * 3 + 2] = tone;
+  }
+  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
   const mat = new THREE.MeshPhysicalMaterial({
-    color: 0x141214,
-    roughness: 0.46,
-    metalness: 0.1,
-    clearcoat: 0.22,
-    clearcoatRoughness: 0.42,
-    bumpMap: ceramicBump,
-    bumpScale: 0.015,
-    roughnessMap: ceramicBump,
+    color: 0x161416,
+    vertexColors: true,
+    roughness: 0.44,
+    metalness: 0.12,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.38,
+    bumpMap: ceramicTextures.bumpMap,
+    bumpScale: 0.016,
+    roughnessMap: ceramicTextures.roughnessMap,
   });
 
   const mesh = new THREE.Mesh(geom, mat);
@@ -143,27 +129,69 @@ function createBowlMesh(ceramicBump) {
 }
 
 function createRiceGrainGeometry() {
+  // Elongated cooked basmati shape with subtle realistic C-curvature
   const pts = [
-    new THREE.Vector2(0.0, -0.056),
-    new THREE.Vector2(0.015, -0.044),
+    new THREE.Vector2(0.0, -0.058),
+    new THREE.Vector2(0.014, -0.046),
     new THREE.Vector2(0.022, -0.014),
-    new THREE.Vector2(0.023, 0.012),
-    new THREE.Vector2(0.016, 0.042),
-    new THREE.Vector2(0.0, 0.056),
+    new THREE.Vector2(0.023, 0.014),
+    new THREE.Vector2(0.015, 0.045),
+    new THREE.Vector2(0.0, 0.058),
   ];
   const geom = new THREE.LatheGeometry(pts, 10);
+  const pos = geom.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const py = pos.getY(i);
+    const bend = (1 - (py / 0.058) * (py / 0.058)) * 0.009;
+    pos.setX(i, pos.getX(i) + bend);
+  }
+  geom.computeVertexNormals();
   return geom;
 }
 
 function createChickenChunkGeometry() {
-  const geom = new THREE.IcosahedronGeometry(0.115, 1);
+  // Smooth organic rounded chunk with gentle low-frequency culinary shaping (avoids jagged faceting)
+  const geom = new THREE.SphereGeometry(0.118, 16, 12);
   const pos = geom.attributes.position;
   for (let i = 0; i < pos.count; i += 1) {
     const vx = pos.getX(i);
     const vy = pos.getY(i);
     const vz = pos.getZ(i);
-    const bump = 0.85 + seeded(i, 13) * 0.34;
-    pos.setXYZ(i, vx * 1.18 * bump, vy * 0.84 * bump, vz * 1.05 * bump);
+    const lobe = 1 + Math.sin(vx * 18.0 + vz * 14.0) * 0.12 + Math.cos(vy * 22.0) * 0.08;
+    pos.setXYZ(i, vx * 1.26 * lobe, vy * 0.78 * lobe, vz * 1.04 * lobe);
+  }
+  geom.computeVertexNormals();
+  return geom;
+}
+
+function createEggCurdGeometry() {
+  const geom = new THREE.SphereGeometry(0.072, 12, 10);
+  const pos = geom.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const vx = pos.getX(i);
+    const vy = pos.getY(i);
+    const vz = pos.getZ(i);
+    const fold = 1 + Math.sin(vx * 24.0 - vy * 18.0) * 0.18;
+    pos.setXYZ(i, vx * 1.3 * fold, vy * 0.56 * fold, vz * 1.12 * fold);
+  }
+  geom.computeVertexNormals();
+  return geom;
+}
+
+function createHerbLeafGeometry() {
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(0, -0.05);
+  leafShape.quadraticCurveTo(-0.048, -0.02, -0.052, 0.025);
+  leafShape.quadraticCurveTo(-0.025, 0.058, 0, 0.042);
+  leafShape.quadraticCurveTo(0.025, 0.058, 0.052, 0.025);
+  leafShape.quadraticCurveTo(0.048, -0.02, 0, -0.05);
+
+  const geom = new THREE.ShapeGeometry(leafShape, 6);
+  const pos = geom.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    pos.setZ(i, (px * px + py * py) * 4.5);
   }
   geom.computeVertexNormals();
   return geom;
@@ -171,8 +199,8 @@ function createChickenChunkGeometry() {
 
 function buildParticleRecords(count, kind, isMobile) {
   const records = [];
-  const spreadScaleX = isMobile ? 0.56 : 1.0;
-  const spreadScaleZ = isMobile ? 0.65 : 1.0;
+  const spreadScaleX = isMobile ? 0.52 : 1.18;
+  const spreadScaleZ = isMobile ? 0.6 : 1.05;
 
   for (let i = 0; i < count; i += 1) {
     const u1 = seeded(i, 101 + kind.charCodeAt(0));
@@ -182,65 +210,82 @@ function buildParticleRecords(count, kind, isMobile) {
     const u5 = seeded(i, 521 + kind.charCodeAt(0));
     const u6 = seeded(i, 631 + kind.charCodeAt(0));
 
-    // Radial distribution packed strictly inside the bowl rim (r <= 1.44)
-    const rFactor = kind === 'rice' ? Math.pow(u1, 0.58) : Math.pow(u1, 0.68);
-    const r0 = 0.06 + rFactor * (kind === 'rice' ? 1.38 : 1.28);
+    // Stage 1: packed strictly inside bowl dome (r <= 1.42, flush/below dome surface)
+    const rFactor = kind === 'rice' ? Math.pow(u1, 0.56) : Math.pow(u1, 0.66);
+    const r0 = 0.05 + rFactor * (kind === 'rice' ? 1.37 : 1.26);
     const theta0 = u2 * Math.PI * 2;
     const baseSurface = domeSurfaceY(r0);
-    // Keep packed mound depth inside bowl cleanly with surface visibility for chicken & veggies
     const y0 =
       kind === 'rice'
-        ? baseSurface - (u3 < 0.35 ? u3 * 0.32 : -u3 * 0.05)
-        : baseSurface + 0.015 + u3 * 0.04;
+        ? baseSurface - (u3 < 0.38 ? u3 * 0.3 : -u3 * 0.045)
+        : baseSurface + 0.018 + u3 * 0.04;
 
     const startX = Math.cos(theta0) * r0;
     const startZ = Math.sin(theta0) * r0;
 
-    // Sequential peel-off timing: top center grains erupt slightly earlier than rim grains
-    const centerPriority = 1 - Math.min(1, r0 / 1.45);
-    const launchStart = Math.max(0.06, Math.min(0.46, 0.09 + (1 - centerPriority) * 0.24 + u4 * 0.14));
-    const launchEnd = Math.min(0.98, launchStart + 0.44 + u5 * 0.14);
+    // Keep ~24% of grains/ingredients nestled inside the bowl so it never exposes a bare textured sphere at Stage 4
+    const staysInsideBowl = i % 4 === 0 && (kind === 'rice' || kind === 'egg' || kind === 'chicken');
 
-    // Divide particles smoothly into upper plume, left/right wings, and hovering mid-vortex
-    const wingSide = i % 3 === 0 ? -1 : i % 3 === 1 ? 1 : 0;
-    const spiralTwist = (1.6 + u4 * 2.6) * (i % 2 === 0 ? 1 : -1);
+    // Sequential eruption timing from inside bowl center out toward rim
+    const centerPriority = 1 - Math.min(1, r0 / 1.44);
+    const launchStart = Math.max(0.05, Math.min(0.44, 0.07 + (1 - centerPriority) * 0.25 + u4 * 0.13));
+    const launchEnd = Math.min(0.98, launchStart + 0.45 + u5 * 0.13);
 
-    let targetRadius = (1.45 + u5 * 2.55) * spreadScaleX;
-    let targetHeight = 0.95 + u6 * 2.55;
-    if (wingSide === 0) {
-      // Towering upper center plume
-      targetRadius = (0.28 + u5 * 1.45) * spreadScaleX;
-      targetHeight = 1.65 + u6 * 2.05;
+    // Composition zones: wide left wing, wide right wing, towering rear/top plume
+    const zone = i % 4; // 0: left wing, 1: right wing, 2: rear high plume behind bowl, 3: mid vortex
+    const spiralTwist = (1.8 + u4 * 2.7) * (i % 2 === 0 ? 1 : -1);
+
+    let targetRadius = (1.6 + u5 * 2.55) * spreadScaleX;
+    let targetHeight = 0.85 + u6 * 2.45;
+    let rearShiftZ = (u3 - 0.5) * 1.1;
+
+    if (zone === 2) {
+      // Rear vertical column rising behind and above the bowl
+      targetRadius = (0.35 + u5 * 1.55) * spreadScaleX;
+      targetHeight = 1.65 + u6 * 2.1;
+      rearShiftZ = -0.85 - u3 * 1.1;
     } else if (kind === 'chicken') {
-      targetRadius = (0.7 + u5 * 1.9) * spreadScaleX;
-      targetHeight = 0.85 + u6 * 2.15;
+      targetRadius = (0.75 + u5 * 1.95) * spreadScaleX;
+      targetHeight = 0.85 + u6 * 2.1;
     }
 
     const endTheta = theta0 + spiralTwist;
-    const sideBias = wingSide !== 0 ? wingSide * (0.45 + u4 * 0.95) * spreadScaleX : 0;
-    const endX = Math.cos(endTheta) * targetRadius + sideBias;
-    const endZ = Math.sin(endTheta) * targetRadius * 0.62 * spreadScaleZ + (u3 - 0.5) * 0.9;
+    const sidePush =
+      zone === 0
+        ? -(0.6 + u4 * 1.15) * spreadScaleX
+        : zone === 1
+          ? (0.6 + u4 * 1.15) * spreadScaleX
+          : 0;
+
+    const endX = staysInsideBowl ? startX * 0.96 : Math.cos(endTheta) * targetRadius + sidePush;
+    const endY = staysInsideBowl ? y0 - 0.12 : targetHeight;
+    const endZ = staysInsideBowl
+      ? startZ * 0.96
+      : Math.sin(endTheta) * targetRadius * 0.56 * spreadScaleZ + rearShiftZ;
 
     const scaleBase =
       kind === 'rice'
-        ? 0.86 + u4 * 0.45
+        ? 0.88 + u4 * 0.44
         : kind === 'chicken'
-          ? 0.78 + u5 * 0.5
-          : 0.82 + u5 * 0.42;
+          ? 0.8 + u5 * 0.46
+          : 0.84 + u5 * 0.4;
 
     records.push({
       startPos: new THREE.Vector3(startX, y0, startZ),
-      endPos: new THREE.Vector3(endX, targetHeight, endZ),
+      endPos: new THREE.Vector3(endX, endY, endZ),
+      staysInsideBowl,
       startRot: new THREE.Euler(u1 * Math.PI, u2 * Math.PI * 2, u3 * Math.PI),
-      spinVel: new THREE.Vector3(
-        (u4 - 0.5) * 9.5,
-        (u5 - 0.5) * 11.0,
-        (u6 - 0.5) * 9.0
-      ),
+      spinVel: staysInsideBowl
+        ? new THREE.Vector3(0, 0, 0)
+        : new THREE.Vector3(
+            (u4 - 0.5) * 10.0,
+            (u5 - 0.5) * 11.5,
+            (u6 - 0.5) * 9.5
+          ),
       spiralTwist,
       launchStart,
       launchEnd,
-      arcLift: 0.18 + u3 * 0.48,
+      arcLift: staysInsideBowl ? 0 : 0.2 + u3 * 0.48,
       scaleBase,
       phase: u2 * Math.PI * 2,
     });
@@ -250,9 +295,11 @@ function buildParticleRecords(count, kind, isMobile) {
 }
 
 /**
- * Creates and manages the interactive 3D Chicken Fried Rice Three.js scene.
+ * Builds and manages the Three.js 3D Chicken Fried Rice Scroll Experience.
  */
 export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion = false } = {}) {
+  const cap = getCapabilityProfile(isMobile);
+
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -262,107 +309,112 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
   renderer.setClearColor(0x000000, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.16;
+  renderer.toneMappingExposure = 1.18;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
-  scene.fog = new THREE.FogExp2(0x000000, 0.032);
+  scene.fog = new THREE.FogExp2(0x000000, 0.028);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new RoomEnvironment();
   const envTarget = pmrem.fromScene(envScene, 0.04);
   scene.environment = envTarget.texture;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.58;
   envScene.dispose();
 
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 45);
 
-  // Warm gold + amber + deep burgundy cinematic lighting
-  const ambientLight = new THREE.AmbientLight(0x3a1c14, 0.72);
+  // Studio Lighting Rig: Warm Amber Key, Metallic Gold Top Specular, Deep Burgundy Contrast Rim
+  const ambientLight = new THREE.AmbientLight(0x2a1410, 0.66);
   scene.add(ambientLight);
 
-  const keyLight = new THREE.DirectionalLight(0xffdfb0, 2.8);
-  keyLight.position.set(3.2, 5.8, 4.4);
+  const keyLight = new THREE.DirectionalLight(0xffe0b2, 2.9);
+  keyLight.position.set(3.4, 5.9, 4.5);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
+  keyLight.shadow.mapSize.set(cap.shadowSize, cap.shadowSize);
   keyLight.shadow.camera.near = 1;
   keyLight.shadow.camera.far = 16;
-  keyLight.shadow.camera.left = -3.2;
-  keyLight.shadow.camera.right = 3.2;
-  keyLight.shadow.camera.top = 4.2;
+  keyLight.shadow.camera.left = -3.4;
+  keyLight.shadow.camera.right = 3.4;
+  keyLight.shadow.camera.top = 4.4;
   keyLight.shadow.camera.bottom = -2.2;
-  keyLight.shadow.bias = -0.0006;
+  keyLight.shadow.bias = -0.0005;
   scene.add(keyLight);
 
-  const amberRimLight = new THREE.PointLight(0xff9b2f, 18, 15, 1.5);
-  amberRimLight.position.set(-2.4, 2.8, -3.2);
-  scene.add(amberRimLight);
+  const rearAmberLight = new THREE.PointLight(0xff9a24, 24, 16, 1.45);
+  rearAmberLight.position.set(0.2, 2.3, -3.1);
+  scene.add(rearAmberLight);
 
-  const burgundyFillLight = new THREE.PointLight(0x9e1c34, 14, 14, 1.6);
-  burgundyFillLight.position.set(2.8, 0.9, -2.5);
-  scene.add(burgundyFillLight);
+  const leftGoldRim = new THREE.PointLight(0xd6a642, 16, 14, 1.5);
+  leftGoldRim.position.set(-3.1, 2.4, -2.0);
+  scene.add(leftGoldRim);
 
-  const topWarmLight = new THREE.SpotLight(0xffcb78, 22, 16, Math.PI / 4, 0.65, 1.4);
-  topWarmLight.position.set(0, 6.2, 1.4);
-  scene.add(topWarmLight);
+  const burgundyRim = new THREE.PointLight(0x650d18, 22, 14, 1.4);
+  burgundyRim.position.set(3.0, 0.75, -2.1);
+  scene.add(burgundyRim);
 
-  // Subtle floor shadow + dark reflection disc beneath bowl
-  const floorTex = createRadialGlowTexture('rgba(28, 17, 10, 0.58)', 'rgba(110, 20, 35, 0.14)');
-  const floorGeom = new THREE.PlaneGeometry(8.5, 8.5);
+  const topSpot = new THREE.SpotLight(0xffcc7a, 24, 16, Math.PI / 4.2, 0.68, 1.35);
+  topSpot.position.set(-0.4, 6.4, 1.6);
+  scene.add(topSpot);
+
+  // Dark obsidian reflection floor beneath bowl
+  const plinthTex = createObsidianPlinthTexture();
+  const floorGeom = new THREE.PlaneGeometry(9.2, 9.2);
   const floorMat = new THREE.MeshStandardMaterial({
-    map: floorTex,
+    map: plinthTex,
     transparent: true,
-    roughness: 0.25,
-    metalness: 0.45,
+    roughness: 0.16,
+    metalness: 0.58,
     depthWrite: false,
   });
   const floorMesh = new THREE.Mesh(floorGeom, floorMat);
   floorMesh.rotation.x = -Math.PI / 2;
-  floorMesh.position.y = -1.165;
+  floorMesh.position.y = -1.168;
   floorMesh.receiveShadow = true;
   scene.add(floorMesh);
 
-  // Warm ambient backlit glow plane behind bowl
-  const backGlowTex = createRadialGlowTexture('rgba(218, 128, 36, 0.3)', 'rgba(110, 20, 35, 0.18)');
-  const backGlowGeom = new THREE.PlaneGeometry(7.6, 7.6);
-  const backGlowMat = new THREE.MeshBasicMaterial({
-    map: backGlowTex,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const backGlowMesh = new THREE.Mesh(backGlowGeom, backGlowMat);
-  backGlowMesh.position.set(0, 0.55, -2.8);
-  scene.add(backGlowMesh);
+  // Fire-like golden particle shower + volumetric smoke strictly behind bowl
+  const sparkShower = createGoldenSparkShower({ count: cap.sparkCount, isMobile });
+  scene.add(sparkShower.points);
 
-  // Rotating root containing bowl, base rice bed, and instanced grains/ingredients
+  const smokeTex = createVolumetricSmokeTexture();
+  const volumetricSteam = createVolumetricSteam({
+    smokeTexture: smokeTex,
+    count: cap.steamCount,
+    isMobile,
+  });
+  scene.add(volumetricSteam.points);
+
+  // Foreground rotating root for bowl + packed rice mound + all 9 ingredient meshes
   const bowlGroup = new THREE.Group();
   scene.add(bowlGroup);
 
-  const ceramicBump = createCeramicTextures();
-  const bowlObj = createBowlMesh(ceramicBump);
+  const ceramicTextures = createCeramicTextures();
+  const bowlObj = createBowlMesh(ceramicTextures);
   bowlGroup.add(bowlObj.mesh);
 
-  // Core packed cooked fried rice mound resting strictly below rim inside the bowl
-  const riceBedTex = createRiceBedTexture();
-  const riceBedGeom = new THREE.SphereGeometry(1.42, 36, 22);
+  const riceBedTextures = createRiceBedTextures();
+  const riceBedGeom = new THREE.SphereGeometry(1.42, 48, 30);
   const bedPos = riceBedGeom.attributes.position;
   for (let i = 0; i < bedPos.count; i += 1) {
     const px = bedPos.getX(i);
     const py = bedPos.getY(i);
     const pz = bedPos.getZ(i);
-    const wave = 1 + Math.sin(px * 7.2 + pz * 5.8) * 0.045;
-    bedPos.setXYZ(i, px * wave, py > 0 ? py * 0.34 * wave : py * 0.38, pz * wave);
+    const clusterWave =
+      1 +
+      Math.sin(px * 8.4 + pz * 6.8) * 0.042 +
+      Math.cos(px * 13.5 - pz * 11.2) * 0.02;
+    bedPos.setXYZ(i, px * clusterWave, py > 0 ? py * 0.34 * clusterWave : py * 0.38, pz * clusterWave);
   }
   riceBedGeom.computeVertexNormals();
   const riceBedMat = new THREE.MeshStandardMaterial({
-    map: riceBedTex,
-    bumpMap: ceramicBump,
-    bumpScale: 0.04,
-    roughness: 0.52,
-    metalness: 0.04,
+    map: riceBedTextures.map,
+    bumpMap: riceBedTextures.bumpMap,
+    bumpScale: 0.05,
+    roughness: 0.48,
+    metalness: 0.05,
   });
   const riceBedMesh = new THREE.Mesh(riceBedGeom, riceBedMat);
   riceBedMesh.position.set(0, -0.18, 0);
@@ -370,127 +422,143 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
   riceBedMesh.receiveShadow = true;
   bowlGroup.add(riceBedMesh);
 
-  // Instanced meshes for high-FPS grain & ingredient explosion
-  const riceCount = isMobile ? 520 : 1150;
-  const chickenCount = isMobile ? 22 : 44;
-  const carrotCount = isMobile ? 18 : 38;
-  const beanCount = isMobile ? 16 : 34;
-  const scallionCount = isMobile ? 20 : 42;
-  const chilliCount = isMobile ? 14 : 28;
-  const spiceCount = isMobile ? 42 : 88;
-
+  // 1. Sculpted Individual Glossy Rice Grains
+  const riceGrainBump = createRiceGrainBumpTexture();
   const riceGeom = createRiceGrainGeometry();
-  const riceMat = new THREE.MeshStandardMaterial({
+  const riceMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    roughness: 0.25,
-    metalness: 0.06,
+    roughness: 0.24,
+    metalness: 0.04,
+    clearcoat: 0.56,
+    clearcoatRoughness: 0.2,
+    bumpMap: riceGrainBump,
+    bumpScale: 0.008,
   });
-  const riceMesh = new THREE.InstancedMesh(riceGeom, riceMat, riceCount);
-  riceMesh.castShadow = false;
+  const riceMesh = new THREE.InstancedMesh(riceGeom, riceMat, cap.riceCount);
   riceMesh.receiveShadow = true;
   const ricePalette = [
     new THREE.Color('#f7d58b'),
-    new THREE.Color('#e3a749'),
-    new THREE.Color('#f8e4b8'),
-    new THREE.Color('#c8792c'),
-    new THREE.Color('#9a521b'),
+    new THREE.Color('#e2a548'),
+    new THREE.Color('#fae6ba'),
+    new THREE.Color('#c8792a'),
+    new THREE.Color('#9f561a'),
   ];
-  for (let i = 0; i < riceCount; i += 1) {
+  for (let i = 0; i < cap.riceCount; i += 1) {
     riceMesh.setColorAt(i, ricePalette[i % ricePalette.length]);
   }
   riceMesh.instanceColor.needsUpdate = true;
   bowlGroup.add(riceMesh);
 
+  // 2. Char-Grilled Chicken Pieces
+  const chickenTextures = createChickenTextures();
   const chickenGeom = createChickenChunkGeometry();
-  const chickenMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.44,
-    metalness: 0.05,
+  const chickenMat = new THREE.MeshPhysicalMaterial({
+    map: chickenTextures.map,
+    bumpMap: chickenTextures.bumpMap,
+    bumpScale: 0.025,
+    roughness: 0.42,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.26,
   });
-  const chickenMesh = new THREE.InstancedMesh(chickenGeom, chickenMat, chickenCount);
+  const chickenMesh = new THREE.InstancedMesh(chickenGeom, chickenMat, cap.chickenCount);
   const chickenPalette = [
-    new THREE.Color('#b6531e'),
-    new THREE.Color('#8f3016'),
-    new THREE.Color('#cc6e28'),
-    new THREE.Color('#6f2113'),
+    new THREE.Color('#ffffff'),
+    new THREE.Color('#f0c8a8'),
+    new THREE.Color('#d99b78'),
   ];
-  for (let i = 0; i < chickenCount; i += 1) {
+  for (let i = 0; i < cap.chickenCount; i += 1) {
     chickenMesh.setColorAt(i, chickenPalette[i % chickenPalette.length]);
   }
   chickenMesh.instanceColor.needsUpdate = true;
   bowlGroup.add(chickenMesh);
 
-  const carrotGeom = new THREE.BoxGeometry(0.082, 0.082, 0.082);
-  const carrotMat = new THREE.MeshStandardMaterial({ color: 0xec6f1e, roughness: 0.36 });
-  const carrotMesh = new THREE.InstancedMesh(carrotGeom, carrotMat, carrotCount);
+  // 3. Scrambled Fried Egg Curds
+  const eggTex = createEggTextures();
+  const eggGeom = createEggCurdGeometry();
+  const eggMat = new THREE.MeshStandardMaterial({
+    map: eggTex,
+    roughness: 0.45,
+    metalness: 0.02,
+  });
+  const eggMesh = new THREE.InstancedMesh(eggGeom, eggMat, cap.eggCount);
+  bowlGroup.add(eggMesh);
+
+  // 4. Fresh Coriander / Herb Leaves
+  const herbGeom = createHerbLeafGeometry();
+  const herbMat = new THREE.MeshStandardMaterial({
+    color: 0x3b9630,
+    roughness: 0.36,
+    side: THREE.DoubleSide,
+  });
+  const herbMesh = new THREE.InstancedMesh(herbGeom, herbMat, cap.herbCount);
+  bowlGroup.add(herbMesh);
+
+  // 5. Crisp Diced Carrots
+  const carrotGeom = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+  const carrotMat = new THREE.MeshPhysicalMaterial({
+    color: 0xee731e,
+    roughness: 0.3,
+    clearcoat: 0.25,
+  });
+  const carrotMesh = new THREE.InstancedMesh(carrotGeom, carrotMat, cap.carrotCount);
   bowlGroup.add(carrotMesh);
 
-  const beanGeom = new THREE.CylinderGeometry(0.033, 0.033, 0.145, 8);
-  const beanMat = new THREE.MeshStandardMaterial({ color: 0x338b34, roughness: 0.38 });
-  const beanMesh = new THREE.InstancedMesh(beanGeom, beanMat, beanCount);
+  // 6. Fresh French Green Beans
+  const beanGeom = new THREE.CylinderGeometry(0.032, 0.032, 0.14, 8);
+  const beanMat = new THREE.MeshStandardMaterial({ color: 0x2e8c33, roughness: 0.36 });
+  const beanMesh = new THREE.InstancedMesh(beanGeom, beanMat, cap.beanCount);
   bowlGroup.add(beanMesh);
 
-  const scallionGeom = new THREE.TorusGeometry(0.062, 0.02, 8, 14);
-  const scallionMat = new THREE.MeshStandardMaterial({ color: 0x6dd147, roughness: 0.32 });
-  const scallionMesh = new THREE.InstancedMesh(scallionGeom, scallionMat, scallionCount);
+  // 7. Spring Onion Rings
+  const scallionGeom = new THREE.TorusGeometry(0.06, 0.019, 8, 14);
+  const scallionMat = new THREE.MeshStandardMaterial({
+    color: 0x72d649,
+    roughness: 0.3,
+  });
+  const scallionMesh = new THREE.InstancedMesh(scallionGeom, scallionMat, cap.scallionCount);
   bowlGroup.add(scallionMesh);
 
-  const chilliGeom = new THREE.CylinderGeometry(0.028, 0.02, 0.11, 8);
-  const chilliMat = new THREE.MeshStandardMaterial({ color: 0xd91f18, roughness: 0.3 });
-  const chilliMesh = new THREE.InstancedMesh(chilliGeom, chilliMat, chilliCount);
+  // 8. Red Chilli Cuts
+  const chilliGeom = new THREE.TorusGeometry(0.044, 0.016, 8, 12);
+  const chilliMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdc1d14,
+    roughness: 0.26,
+    clearcoat: 0.35,
+  });
+  const chilliMesh = new THREE.InstancedMesh(chilliGeom, chilliMat, cap.chilliCount);
   bowlGroup.add(chilliMesh);
 
-  const spiceGeom = new THREE.OctahedronGeometry(0.024, 0);
+  // 9. Crushed Black Peppercorns & Aromatic Spices
+  const spiceGeom = new THREE.OctahedronGeometry(0.023, 0);
   const spiceMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
-  const spiceMesh = new THREE.InstancedMesh(spiceGeom, spiceMat, spiceCount);
-  const spicePalette = [new THREE.Color('#2c150c'), new THREE.Color('#c8671c'), new THREE.Color('#5a161b')];
-  for (let i = 0; i < spiceCount; i += 1) {
+  const spiceMesh = new THREE.InstancedMesh(spiceGeom, spiceMat, cap.spiceCount);
+  const spicePalette = [
+    new THREE.Color('#2a150b'),
+    new THREE.Color('#cc671c'),
+    new THREE.Color('#650d18'),
+  ];
+  for (let i = 0; i < cap.spiceCount; i += 1) {
     spiceMesh.setColorAt(i, spicePalette[i % spicePalette.length]);
   }
   spiceMesh.instanceColor.needsUpdate = true;
   bowlGroup.add(spiceMesh);
 
   const groups = [
-    { mesh: riceMesh, records: buildParticleRecords(riceCount, 'rice', isMobile) },
-    { mesh: chickenMesh, records: buildParticleRecords(chickenCount, 'chicken', isMobile) },
-    { mesh: carrotMesh, records: buildParticleRecords(carrotCount, 'carrot', isMobile) },
-    { mesh: beanMesh, records: buildParticleRecords(beanCount, 'bean', isMobile) },
-    { mesh: scallionMesh, records: buildParticleRecords(scallionCount, 'scallion', isMobile) },
-    { mesh: chilliMesh, records: buildParticleRecords(chilliCount, 'chilli', isMobile) },
-    { mesh: spiceMesh, records: buildParticleRecords(spiceCount, 'spice', isMobile) },
+    { mesh: riceMesh, records: buildParticleRecords(cap.riceCount, 'rice', isMobile) },
+    { mesh: chickenMesh, records: buildParticleRecords(cap.chickenCount, 'chicken', isMobile) },
+    { mesh: eggMesh, records: buildParticleRecords(cap.eggCount, 'egg', isMobile) },
+    { mesh: herbMesh, records: buildParticleRecords(cap.herbCount, 'herb', isMobile) },
+    { mesh: carrotMesh, records: buildParticleRecords(cap.carrotCount, 'carrot', isMobile) },
+    { mesh: beanMesh, records: buildParticleRecords(cap.beanCount, 'bean', isMobile) },
+    { mesh: scallionMesh, records: buildParticleRecords(cap.scallionCount, 'scallion', isMobile) },
+    { mesh: chilliMesh, records: buildParticleRecords(cap.chilliCount, 'chilli', isMobile) },
+    { mesh: spiceMesh, records: buildParticleRecords(cap.spiceCount, 'spice', isMobile) },
   ];
 
-  // Rising soft 3D steam wisps above the hot fried rice
-  const steamCount = isMobile ? 16 : 30;
-  const steamPositions = new Float32Array(steamCount * 3);
-  const steamSeeds = [];
-  for (let i = 0; i < steamCount; i += 1) {
-    steamSeeds.push({
-      x: (seeded(i, 901) - 0.5) * 1.45,
-      z: (seeded(i, 907) - 0.5) * 1.1,
-      speed: 0.24 + seeded(i, 911) * 0.24,
-      offset: seeded(i, 919),
-      swirl: 0.14 + seeded(i, 929) * 0.2,
-    });
-  }
-  const steamGeom = new THREE.BufferGeometry();
-  steamGeom.setAttribute('position', new THREE.BufferAttribute(steamPositions, 3));
-  const steamTex = createRadialGlowTexture('rgba(255, 240, 218, 0.22)', 'rgba(255, 224, 180, 0.06)');
-  const steamMat = new THREE.PointsMaterial({
-    size: isMobile ? 1.55 : 1.75,
-    map: steamTex,
-    transparent: true,
-    opacity: 0.52,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const steamPoints = new THREE.Points(steamGeom, steamMat);
-  scene.add(steamPoints);
-
-  // Reusable math scratch objects (zero per-frame allocations)
+  // Reusable scratch transforms
   const dummy = new THREE.Object3D();
   const interpPos = new THREE.Vector3();
-  const lookTarget = new THREE.Vector3(0, 0.22, 0);
+  const lookTarget = new THREE.Vector3(0, 0.14, 0);
 
   let scrollProgress = 0;
   let idleAngle = 0;
@@ -499,14 +567,15 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
   let rafId = 0;
   let disposed = false;
   let dirtyMatrices = true;
+  let currentPixelRatio = 1;
 
   function updateInstancedGroups(timeSec, progress) {
     const p = Math.max(0, Math.min(1, progress));
 
-    // Gently lower inner cooked rice bed as grains explode upward into the air
-    const bedShrink = 1 - smoothstep(0.08, 0.72, p) * 0.3;
+    // Gently lower inner cooked rice base as grains erupt upward cleanly
+    const bedShrink = 1 - smoothstep(0.07, 0.72, p) * 0.34;
     riceBedMesh.scale.set(0.98 + 0.02 * bedShrink, bedShrink, 0.98 + 0.02 * bedShrink);
-    riceBedMesh.position.y = -0.18 - (1 - bedShrink) * 0.24;
+    riceBedMesh.position.y = -0.18 - (1 - bedShrink) * 0.25;
 
     for (let g = 0; g < groups.length; g += 1) {
       const { mesh, records } = groups[g];
@@ -517,10 +586,9 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
 
         interpPos.lerpVectors(rec.startPos, rec.endPos, eased);
 
-        // Spiral curvature & vertical rise arc when separated from bowl
-        if (u > 0.001) {
+        if (!rec.staysInsideBowl && u > 0.001) {
           const arc = Math.sin(u * Math.PI) * rec.arcLift;
-          const swirlAngle = rec.spiralTwist * u * 0.42;
+          const swirlAngle = rec.spiralTwist * u * 0.44;
           const cosA = Math.cos(swirlAngle);
           const sinA = Math.sin(swirlAngle);
           const rx = interpPos.x * cosA - interpPos.z * sinA;
@@ -530,8 +598,8 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
           interpPos.y += arc;
 
           if (!reducedMotion) {
-            interpPos.y += Math.sin(timeSec * 1.15 + rec.phase) * 0.032 * u;
-            interpPos.x += Math.cos(timeSec * 0.9 + rec.phase) * 0.02 * u;
+            interpPos.y += Math.sin(timeSec * 1.1 + rec.phase) * 0.03 * u;
+            interpPos.x += Math.cos(timeSec * 0.85 + rec.phase) * 0.02 * u;
           }
         }
 
@@ -549,21 +617,6 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
     }
   }
 
-  function updateSteam(timeSec, progress) {
-    const posAttr = steamGeom.attributes.position;
-    const heightBoost = progress * 0.9;
-    for (let i = 0; i < steamCount; i += 1) {
-      const s = steamSeeds[i];
-      const life = (timeSec * s.speed + s.offset) % 1;
-      const y = 0.15 + life * (2.65 + heightBoost);
-      const x = s.x + Math.sin(life * 5 + s.offset * 10) * s.swirl * (0.4 + life);
-      const z = s.z + Math.cos(life * 4 + s.offset * 8) * s.swirl * 0.5;
-      posAttr.setXYZ(i, x, y, z);
-    }
-    posAttr.needsUpdate = true;
-    steamMat.opacity = Math.max(0.18, 0.52 - progress * 0.28);
-  }
-
   function resize() {
     if (disposed) return;
     const parent = canvas.parentElement;
@@ -572,7 +625,8 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
     const safeW = Math.max(300, w);
     const safeH = Math.max(300, h);
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+    currentPixelRatio = Math.min(window.devicePixelRatio || 1, cap.pixelRatioMax);
+    renderer.setPixelRatio(currentPixelRatio);
     renderer.setSize(safeW, safeH, false);
     camera.aspect = safeW / safeH;
     camera.updateProjectionMatrix();
@@ -580,14 +634,15 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
 
   function updateCamera(progress) {
     const aspect = camera.aspect || 1;
-    const portraitPad = aspect < 0.9 ? (0.9 - aspect) * 6.4 : 0;
-    const widePullBack = smoothstep(0.25, 1, progress) * (isMobile ? 1.1 : 1.35);
+    const portraitPad = aspect < 0.9 ? (0.9 - aspect) * 6.8 : 0;
+    const widePullBack = smoothstep(0.2, 1, progress) * (isMobile ? 1.2 : 1.55);
     camera.position.set(
-      Math.sin(progress * 0.35) * 0.25,
-      2.12 - smoothstep(0.15, 0.9, progress) * 0.28 + portraitPad * 0.18,
-      7.45 + portraitPad + widePullBack
+      Math.sin(progress * 0.35) * 0.22,
+      2.02 - smoothstep(0.15, 0.92, progress) * 0.22 + portraitPad * 0.16,
+      7.75 + portraitPad + widePullBack
     );
-    lookTarget.set(0, 0.14 + smoothstep(0.18, 0.95, progress) * 0.62, 0);
+    // Keep bowl seated safely above the lower ALTAF FOOD COURT branding band
+    lookTarget.set(0, -0.74 + smoothstep(0.16, 0.95, progress) * 1.02, 0);
     camera.lookAt(lookTarget);
   }
 
@@ -597,24 +652,27 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
     lastTime = now;
     elapsed += dt;
 
-    // Continuous smooth vertical rotation around bowl Y axis (noticeable increase on initial scroll)
+    // Bowl rotates continuously on Y axis, slightly faster as scroll begins
     if (!reducedMotion) {
-      const spinRate = 0.2 + smoothstep(0.02, 0.35, scrollProgress) * 0.32;
+      const spinRate = 0.2 + smoothstep(0.02, 0.32, scrollProgress) * 0.34;
       idleAngle += dt * spinRate;
     }
 
-    bowlGroup.rotation.y = idleAngle + scrollProgress * Math.PI * 0.72;
-    bowlGroup.position.y = -smoothstep(0.25, 1, scrollProgress) * 0.26;
+    bowlGroup.rotation.y = idleAngle + scrollProgress * Math.PI * 0.78;
+    bowlGroup.position.y = 0.18 - smoothstep(0.25, 1, scrollProgress) * 0.12;
 
-    if (dirtyMatrices || scrollProgress > 0.01) {
+    if (dirtyMatrices || (!reducedMotion && scrollProgress > 0.005)) {
       updateInstancedGroups(elapsed, scrollProgress);
       dirtyMatrices = false;
     }
 
+    const animTime = reducedMotion ? 0.35 : elapsed;
+    sparkShower.update(animTime, scrollProgress, currentPixelRatio);
+    volumetricSteam.update(animTime, scrollProgress, currentPixelRatio);
+
+    // Subtle flicker modulation on rear amber light matching fire sparks
     if (!reducedMotion) {
-      updateSteam(elapsed, scrollProgress);
-    } else {
-      updateSteam(0.4, scrollProgress);
+      rearAmberLight.intensity = 22 + Math.sin(elapsed * 3.1) * 2.4 + scrollProgress * 6;
     }
 
     updateCamera(scrollProgress);
@@ -624,7 +682,8 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
 
   resize();
   updateInstancedGroups(0, 0);
-  updateSteam(0.4, 0);
+  sparkShower.update(0.35, 0, currentPixelRatio);
+  volumetricSteam.update(0.35, 0, currentPixelRatio);
   updateCamera(0);
   renderer.render(scene, camera);
   rafId = window.requestAnimationFrame(tick);
@@ -649,21 +708,28 @@ export function createFriedRiceScene(canvas, { isMobile = false, reducedMotion =
         groups[g].mesh.geometry.dispose();
         groups[g].mesh.material.dispose();
       }
+
       bowlObj.geom.dispose();
       bowlObj.mat.dispose();
       riceBedGeom.dispose();
       riceBedMat.dispose();
       floorGeom.dispose();
       floorMat.dispose();
-      floorTex.dispose();
-      backGlowGeom.dispose();
-      backGlowMat.dispose();
-      backGlowTex.dispose();
-      ceramicBump.dispose();
-      riceBedTex.dispose();
-      steamGeom.dispose();
-      steamMat.dispose();
-      steamTex.dispose();
+
+      ceramicTextures.bumpMap.dispose();
+      ceramicTextures.roughnessMap.dispose();
+      riceBedTextures.map.dispose();
+      riceBedTextures.bumpMap.dispose();
+      chickenTextures.map.dispose();
+      chickenTextures.bumpMap.dispose();
+      eggTex.dispose();
+      riceGrainBump.dispose();
+      plinthTex.dispose();
+      smokeTex.dispose();
+
+      sparkShower.dispose();
+      volumetricSteam.dispose();
+
       envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
