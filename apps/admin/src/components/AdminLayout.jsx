@@ -23,7 +23,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
-import { AVAILABILITY_APP_URL, ORDERING_APP_URL } from '../api/client';
+import { AVAILABILITY_APP_URL, resolveOrderingBaseUrl } from '../api/client';
 import { useAdmin } from '../context/AdminContext';
 import './AdminLayout.css';
 
@@ -45,10 +45,12 @@ const NAV_ITEMS = [
 ];
 
 export default function AdminLayout() {
-  const { user, authChecking, orders, health, apiError, refreshAllData, logout } = useAdmin();
+  const { user, authChecking, orders, settings, health, apiError, refreshAllData, logout } = useAdmin();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+
+  const orderingUrlResolution = resolveOrderingBaseUrl(settings);
 
   const newOrdersCount = useMemo(
     () => orders.filter((o) => o.orderStatus === 'NEW').length,
@@ -137,24 +139,38 @@ export default function AdminLayout() {
         </nav>
 
         <div className="admin-sidebar__footer">
-          <a
-            href={ORDERING_APP_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-sm admin-sidebar__footer-btn"
-          >
-            <ExternalLink size={14} />
-            Customer Ordering Site
-          </a>
-          <a
-            href={AVAILABILITY_APP_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-sm admin-sidebar__footer-btn"
-          >
-            <ExternalLink size={14} />
-            Public Availability Site
-          </a>
+          {orderingUrlResolution.isValid ? (
+            <a
+              href={orderingUrlResolution.baseOrderUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-sm admin-sidebar__footer-btn"
+            >
+              <ExternalLink size={14} />
+              Customer Ordering Site
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled
+              title={orderingUrlResolution.errorMessage}
+              className="btn btn-sm admin-sidebar__footer-btn"
+            >
+              <ExternalLink size={14} />
+              Ordering URL Not Set
+            </button>
+          )}
+          {AVAILABILITY_APP_URL ? (
+            <a
+              href={AVAILABILITY_APP_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-sm admin-sidebar__footer-btn"
+            >
+              <ExternalLink size={14} />
+              Public Availability Site
+            </a>
+          ) : null}
           <button
             type="button"
             className="btn btn-sm admin-sidebar__footer-btn"

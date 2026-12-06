@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { isLocalhostUrl, isValidHttpUrl } from '../api/client';
 
 export async function generateQrDataUrl(text, width = 360) {
   return QRCode.toDataURL(text, {
@@ -15,6 +16,13 @@ export async function downloadBrandedTableQrPng({
   targetUrl,
   restaurantName = 'ALTAF FOOD COURT',
 }) {
+  if (!isValidHttpUrl(targetUrl)) {
+    throw new Error('Cannot generate Table QR PNG: Ordering Website URL is missing or invalid.');
+  }
+  if (import.meta.env.PROD && isLocalhostUrl(targetUrl)) {
+    throw new Error('Cannot download a localhost QR code in production.');
+  }
+
   const qrDataUrl = await generateQrDataUrl(targetUrl, 440);
   const img = new Image();
   await new Promise((resolve, reject) => {
@@ -61,7 +69,7 @@ export async function downloadBrandedTableQrPng({
 
   ctx.fillStyle = '#6E1423';
   ctx.font = '600 15px sans-serif';
-  ctx.fillText(targetUrl, canvas.width / 2, 768);
+  ctx.fillText(targetUrl, canvas.width / 2, 768, canvas.width - 64);
 
   const link = document.createElement('a');
   link.download = `altaf-food-court-table-${String(tableNumber).padStart(2, '0')}-qr.png`;
@@ -71,37 +79,50 @@ export async function downloadBrandedTableQrPng({
 
 export default function QrCodeDisplay({ value, size = 180, alt = 'QR Code' }) {
   const [dataUrl, setDataUrl] = useState('');
+  const rawValue = String(value || '').trim();
+  const isUpiUri = /^upi:\/\/pay\?/i.test(rawValue);
+  const invalidOrBlocked =
+    !rawValue ||
+    (!isUpiUri && (!isValidHttpUrl(rawValue) || (import.meta.env.PROD && isLocalhostUrl(rawValue))));
 
   useEffect(() => {
     let active = true;
-    if (!value) return undefined;
-    generateQrDataUrl(value, Math.max(size * 2, 280))
+    if (invalidOrBlocked) {
+      setDataUrl('');
+      return undefined;
+    }
+    generateQrDataUrl(rawValue, Math.max(size * 2, 280))
       .then((url) => {
         if (active) setDataUrl(url);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setDataUrl('');
+      });
     return () => {
       active = false;
     };
-  }, [value, size]);
+  }, [rawValue, size, invalidOrBlocked]);
 
-  if (!dataUrl) {
+  if (invalidOrBlocked || !dataUrl) {
     return (
       <div
         style={{
           width: size,
           height: size,
-          background: '#f5ebd9',
+          background: invalidOrBlocked ? '#fdecec' : '#f5ebd9',
           borderRadius: 10,
+          border: invalidOrBlocked ? '1px dashed #b91c1c' : undefined,
+          padding: 8,
+          textAlign: 'center',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#6e1423',
-          fontSize: '0.78rem',
+          color: invalidOrBlocked ? '#991b1b' : '#6e1423',
+          fontSize: '0.76rem',
           fontWeight: 600,
         }}
       >
-        Generating QR...
+        {invalidOrBlocked ? 'QR Disabled (Invalid URL)' : 'Generating QR...'}
       </div>
     );
   }

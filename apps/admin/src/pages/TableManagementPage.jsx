@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Users, Receipt, ExternalLink, X, CheckCircle2 } from 'lucide-react';
+import { Users, Receipt, ExternalLink, X, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { TABLE_OCCUPANCY, TABLE_OCCUPANCY_LABELS } from '../../../../shared/constants/tables.js';
 import { formatCurrency, formatOrderTime, formatTableLabel } from '../../../../shared/utils/formatters.js';
-import { ORDERING_APP_URL } from '../api/client';
+import { buildTableOrderUrl, resolveOrderingBaseUrl } from '../api/client';
 import QrCodeDisplay from '../components/QrCodeDisplay';
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadges';
 import { useAdmin } from '../context/AdminContext';
@@ -11,7 +11,11 @@ export default function TableManagementPage() {
   const { tables, settings, setTableOccupancy, markOrderPaid } = useAdmin();
   const [selectedNum, setSelectedNum] = useState(null);
 
-  const baseOrderUrl = (settings?.orderingAppUrl || ORDERING_APP_URL).replace(/\/+$/, '');
+  const {
+    baseOrderUrl,
+    isValid: hasValidOrderingUrl,
+    errorMessage: orderingUrlError,
+  } = resolveOrderingBaseUrl(settings);
   const selectedTable = tables.find((t) => t.tableNumber === selectedNum) || null;
 
   const badgeCls = (status) => {
@@ -36,9 +40,33 @@ export default function TableManagementPage() {
         </div>
       </div>
 
+      {!hasValidOrderingUrl ? (
+        <div
+          role="alert"
+          className="card"
+          style={{
+            padding: '0.9rem 1.1rem',
+            marginBottom: '1rem',
+            background: 'var(--status-unavailable-bg)',
+            borderColor: 'var(--status-unavailable-border)',
+            color: 'var(--status-unavailable-text)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            fontSize: '0.88rem',
+            fontWeight: 600,
+          }}
+        >
+          <AlertTriangle size={17} style={{ flexShrink: 0 }} />
+          <span>{orderingUrlError}</span>
+        </div>
+      ) : null}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '1.1rem' }}>
         {tables.map((table) => {
-          const qrUrl = `${baseOrderUrl}/order?table=${table.tableNumber}`;
+          const qrUrl = hasValidOrderingUrl
+            ? buildTableOrderUrl(baseOrderUrl, table.tableNumber)
+            : '';
           return (
             <article
               key={table.tableNumber}
@@ -101,17 +129,34 @@ export default function TableManagementPage() {
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.95rem', borderRadius: 'var(--radius-md)', background: 'var(--color-ivory)', border: '1px solid var(--color-border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
-                  <QrCodeDisplay value={`${baseOrderUrl}/order?table=${selectedTable.tableNumber}`} size={84} />
+                  <QrCodeDisplay
+                    value={hasValidOrderingUrl ? buildTableOrderUrl(baseOrderUrl, selectedTable.tableNumber) : ''}
+                    size={84}
+                    alt={`${formatTableLabel(selectedTable.tableNumber)} QR`}
+                  />
                   <div>
                     <div style={{ fontWeight: 700, color: 'var(--color-burgundy-dark)' }}>Customer Ordering QR URL</div>
-                    <code style={{ fontSize: '0.78rem', color: 'var(--color-burgundy)' }}>
-                      {`${baseOrderUrl}/order?table=${selectedTable.tableNumber}`}
-                    </code>
-                    <div style={{ marginTop: 6 }}>
-                      <a href={`${baseOrderUrl}/order?table=${selectedTable.tableNumber}`} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm">
-                        Open Customer View <ExternalLink size={13} />
-                      </a>
-                    </div>
+                    {hasValidOrderingUrl ? (
+                      <>
+                        <code style={{ fontSize: '0.78rem', color: 'var(--color-burgundy)', wordBreak: 'break-all' }}>
+                          {buildTableOrderUrl(baseOrderUrl, selectedTable.tableNumber)}
+                        </code>
+                        <div style={{ marginTop: 6 }}>
+                          <a
+                            href={buildTableOrderUrl(baseOrderUrl, selectedTable.tableNumber)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-outline btn-sm"
+                          >
+                            Open Customer View <ExternalLink size={13} />
+                          </a>
+                        </div>
+                      </>
+                    ) : (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--status-unavailable-text)', marginTop: 4 }}>
+                        Set <code>VITE_ORDERING_APP_URL</code> to enable production Table QR links.
+                      </div>
+                    )}
                   </div>
                 </div>
 

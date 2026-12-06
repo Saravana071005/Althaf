@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Save, Upload, Server, QrCode } from 'lucide-react';
-import { API_BASE_URL, ORDERING_APP_URL } from '../api/client';
+import {
+  API_BASE_URL,
+  ENV_ORDERING_APP_URL,
+  ORDERING_APP_URL,
+  resolveOrderingBaseUrl,
+} from '../api/client';
 import QrCodeDisplay from '../components/QrCodeDisplay';
 import { useAdmin } from '../context/AdminContext';
 
@@ -16,12 +21,14 @@ export default function SettingsPage() {
     serviceRadiusKm: 2,
     upiId: '',
     upiMerchantName: '',
-    orderingAppUrl: ORDERING_APP_URL,
+    orderingAppUrl: ENV_ORDERING_APP_URL || ORDERING_APP_URL,
   });
   const [upiFile, setUpiFile] = useState(null);
   const [upiPreview, setUpiPreview] = useState('');
   const [clearUpiQr, setClearUpiQr] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const orderingUrlResolution = resolveOrderingBaseUrl(settings);
 
   useEffect(() => {
     if (!settings) return;
@@ -34,7 +41,7 @@ export default function SettingsPage() {
       serviceRadiusKm: settings.serviceRadiusKm ?? 2,
       upiId: settings.upiId || '',
       upiMerchantName: settings.upiMerchantName || '',
-      orderingAppUrl: settings.orderingAppUrl || ORDERING_APP_URL,
+      orderingAppUrl: ENV_ORDERING_APP_URL || settings.orderingAppUrl || ORDERING_APP_URL,
     });
     setUpiPreview(settings.upiQrImageUrl || '');
     setUpiFile(null);
@@ -125,7 +132,22 @@ export default function SettingsPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
           <div>
             <label htmlFor="s-order-url" className="form-label">Customer Ordering Website Base URL (for Table QRs)</label>
-            <input id="s-order-url" className="input-field" value={form.orderingAppUrl} onChange={(e) => setForm({ ...form, orderingAppUrl: e.target.value })} />
+            <input
+              id="s-order-url"
+              className="input-field"
+              placeholder="https://your-ordering-domain.vercel.app"
+              value={form.orderingAppUrl}
+              onChange={(e) => setForm({ ...form, orderingAppUrl: e.target.value })}
+            />
+            {ENV_ORDERING_APP_URL ? (
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-muted)', marginTop: 4 }}>
+                Authoritative override active via <code>VITE_ORDERING_APP_URL</code>: <code>{ENV_ORDERING_APP_URL}</code>
+              </div>
+            ) : !orderingUrlResolution.isValid ? (
+              <div style={{ fontSize: '0.78rem', color: 'var(--status-unavailable-text)', marginTop: 4 }}>
+                {orderingUrlResolution.errorMessage}
+              </div>
+            ) : null}
           </div>
           <div>
             <label htmlFor="s-radius" className="form-label">Service Radius (KM)</label>
