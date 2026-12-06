@@ -1,4 +1,13 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { normalizeOrderStatus, ORDER_STATUS } from '../../../../shared/constants/orderStatus.js';
 import {
   apiRequest,
   createRealtimeSocket,
@@ -7,6 +16,58 @@ import {
 } from '../api/client';
 
 const AdminContext = createContext(null);
+
+const STATUS_PROGRESSION_RANK = {
+  [ORDER_STATUS.PENDING]: 1,
+  [ORDER_STATUS.ACCEPTED]: 2,
+  [ORDER_STATUS.SERVED]: 3,
+  [ORDER_STATUS.CANCELLED]: 4,
+};
+
+function normalizeIncomingOrder(order) {
+  if (!order) return order;
+  return {
+    ...order,
+    orderStatus: normalizeOrderStatus(order.orderStatus, order.paymentStatus),
+  };
+}
+
+function pickFresherOrder(current, incoming) {
+  const next = normalizeIncomingOrder(incoming);
+  if (!current) return next;
+
+  const curTime = Date.parse(current.updatedAt || current.createdAt || 0);
+  const incTime = Date.parse(next.updatedAt || next.createdAt || 0);
+  if (Number.isFinite(curTime) && Number.isFinite(incTime) && incTime !== curTime) {
+    return incTime > curTime ? next : current;
+  }
+
+  const curPaid = current.paymentStatus === 'PAID' ? 1 : 0;
+  const incPaid = next.paymentStatus === 'PAID' ? 1 : 0;
+  if (incPaid !== curPaid) {
+    return incPaid > curPaid ? next : current;
+  }
+
+  const curRank = STATUS_PROGRESSION_RANK[current.orderStatus] || 0;
+  const incRank = STATUS_PROGRESSION_RANK[next.orderStatus] || 0;
+  return incRank >= curRank ? next : current;
+}
+
+function mergeOrdersSnapshot(prevOrders, incomingList) {
+  const prevMap = new Map(prevOrders.map((o) => [o._id, o]));
+  return incomingList.map((inc) => pickFresherOrder(prevMap.get(inc._id), inc));
+}
+
+function upsertSingleOrder(prevOrders, incomingOrder) {
+  const next = normalizeIncomingOrder(incomingOrder);
+  const idx = prevOrders.findIndex((o) => o._id === next._id);
+  if (idx < 0) {
+    return [next, ...prevOrders];
+  }
+  const fresher = pickFresherOrder(prevOrders[idx], next);
+  if (fresher === prevOrders[idx]) return prevOrders;
+  return prevOrders.map((o, i) => (i === idx ? fresher : o));
+}
 
 export function AdminProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -21,6 +82,8 @@ export function AdminProvider({ children }) {
   const [settings, setSettings] = useState(null);
   const [health, setHealth] = useState(null);
   const [toasts, setToasts] = useState([]);
+  const ordersPollInFlightRef = useRef(false);
+  const orderMutationEpochRef = useRef(0);
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -58,7 +121,7 @@ export function AdminProvider({ children }) {
       ]);
       setProducts(prods);
       setCategories(cats);
-      setOrders(ords);
+      setOrders((prev) => mergeOrdersSnapshot(prev, ords));
       setTables(tbls);
       setSettings(sett);
       setHealth(hlth);
@@ -99,42 +162,106 @@ export function AdminProvider({ children }) {
     };
   }, [fetchHealth]);
 
-  // Fetch data + subscribe to Socket.IO once authenticated
+  // Fetch data + subscribe to Socket.IO + 4s HTTP polling fallback once authenticated
   useEffect(() => {
     if (!user) return undefined;
+    let mounted = true;
     refreshAllData();
 
     const socket = createRealtimeSocket();
     const reloadProducts = () =>
-      apiRequest('/api/products?includeHidden=true').then(setProducts).catch(() => {});
+      apiRequest('/api/products?includeHidden=true')
+        .then((data) => {
+          if (mounted) setProducts(data);
+        })
+        .catch(() => {});
     const reloadCategories = () =>
-      apiRequest('/api/categories').then(setCategories).catch(() => {});
-    const reloadOrdersAndTables = () => {
-      apiRequest('/api/orders').then(setOrders).catch(() => {});
-      apiRequest('/api/tables').then(setTables).catch(() => {});
+      apiRequest('/api/categories')
+        .then((data) => {
+          if (mounted) setCategories(data);
+        })
+        .catch(() => {});
+    const reloadTables = () =>
+      apiRequest('/api/tables')
+        .then((data) => {
+          if (mounted) setTables(data);
+        })
+        .catch(() => {});
+    const reloadOrdersAndTables = async () => {
+      if (ordersPollInFlightRef.current) return;
+      ordersPollInFlightRef.current = true;
+      const startEpoch = orderMutationEpochRef.current;
+      try {
+        const [ords, tbls] = await Promise.all([
+          apiRequest('/api/orders'),
+          apiRequest('/api/tables'),
+        ]);
+        if (!mounted) return;
+        // Freshness merge prevents an older poll response from overwriting newer mutations/events
+        setOrders((prev) =>
+          startEpoch === orderMutationEpochRef.current
+            ? mergeOrdersSnapshot(prev, ords)
+            : mergeOrdersSnapshot(prev, ords)
+        );
+        setTables(tbls);
+      } catch {
+        // retain current state cleanly if a poll fails transiently
+      } finally {
+        ordersPollInFlightRef.current = false;
+      }
     };
+
+    const handleOrderCreated = (payload) => {
+      if (payload?.order && mounted) {
+        setOrders((prev) => upsertSingleOrder(prev, payload.order));
+        reloadTables();
+      } else {
+        reloadOrdersAndTables();
+      }
+      showToast('New dine-in order received from customer QR!', 'info');
+    };
+
+    const handleOrderUpdated = (payload) => {
+      if (payload?.order && mounted) {
+        setOrders((prev) => upsertSingleOrder(prev, payload.order));
+        reloadTables();
+      } else {
+        reloadOrdersAndTables();
+      }
+    };
+
+    const handleSettingsUpdated = () =>
+      apiRequest('/api/settings')
+        .then((data) => {
+          if (mounted) setSettings(data);
+        })
+        .catch(() => {});
 
     socket.on('menu:updated', reloadProducts);
     socket.on('categories:updated', reloadCategories);
-    socket.on('order:created', () => {
-      reloadOrdersAndTables();
-      showToast('New dine-in order received from customer QR!', 'info');
-    });
-    socket.on('order:updated', reloadOrdersAndTables);
-    socket.on('table:updated', () =>
-      apiRequest('/api/tables').then(setTables).catch(() => {})
-    );
-    socket.on('settings:updated', () =>
-      apiRequest('/api/settings').then(setSettings).catch(() => {})
-    );
+    socket.on('order:created', handleOrderCreated);
+    socket.on('order:updated', handleOrderUpdated);
+    socket.on('table:updated', reloadTables);
+    socket.on('settings:updated', handleSettingsUpdated);
 
-    // Fallback HTTP polling for serverless deployments without persistent Socket.IO
+    // Reliable HTTP polling fallback every 4 seconds (for serverless deployments without persistent Socket.IO)
+    let tickCount = 0;
     const pollTimer = window.setInterval(() => {
-      reloadProducts();
+      tickCount += 1;
       reloadOrdersAndTables();
-    }, 15000);
+      if (tickCount % 4 === 0) {
+        reloadProducts();
+      }
+    }, 4000);
 
     return () => {
+      mounted = false;
+      socket.off('menu:updated', reloadProducts);
+      socket.off('categories:updated', reloadCategories);
+      socket.off('order:created', handleOrderCreated);
+      socket.off('order:updated', handleOrderUpdated);
+      socket.off('table:updated', reloadTables);
+      socket.off('settings:updated', handleSettingsUpdated);
       socket.disconnect();
       window.clearInterval(pollTimer);
     };
@@ -258,10 +385,12 @@ export function AdminProvider({ children }) {
         method: 'PATCH',
         body: JSON.stringify({ orderStatus }),
       });
-      setOrders((prev) => prev.map((o) => (o._id === updated._id ? updated : o)));
+      orderMutationEpochRef.current += 1;
+      const normalized = normalizeIncomingOrder(updated);
+      setOrders((prev) => upsertSingleOrder(prev, normalized));
       apiRequest('/api/tables').then(setTables).catch(() => {});
-      showToast(`Order ${updated.orderCode} marked ${orderStatus}.`, 'success');
-      return updated;
+      showToast(`Order ${normalized.orderCode} updated to ${normalized.orderStatus}.`, 'success');
+      return normalized;
     },
     [showToast]
   );
@@ -271,10 +400,12 @@ export function AdminProvider({ children }) {
       const updated = await apiRequest(`/api/billing/${encodeURIComponent(idOrCode)}/payment`, {
         method: 'PATCH',
       });
-      setOrders((prev) => prev.map((o) => (o._id === updated._id ? updated : o)));
+      orderMutationEpochRef.current += 1;
+      const normalized = normalizeIncomingOrder(updated);
+      setOrders((prev) => upsertSingleOrder(prev, normalized));
       apiRequest('/api/tables').then(setTables).catch(() => {});
-      showToast(`Payment verified for ${updated.orderCode}.`, 'success');
-      return updated;
+      showToast(`Payment confirmed for ${normalized.orderCode} — now ACCEPTED.`, 'success');
+      return normalized;
     },
     [showToast]
   );

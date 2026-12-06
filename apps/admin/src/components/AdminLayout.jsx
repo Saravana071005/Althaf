@@ -22,6 +22,7 @@ import {
   Bell,
   RefreshCw,
 } from 'lucide-react';
+import { normalizeOrderStatus, ORDER_STATUS } from '../../../../shared/constants/orderStatus.js';
 import BrandLogo from './BrandLogo';
 import { AVAILABILITY_APP_URL, resolveOrderingBaseUrl } from '../api/client';
 import { useAdmin } from '../context/AdminContext';
@@ -52,15 +53,23 @@ export default function AdminLayout() {
 
   const orderingUrlResolution = resolveOrderingBaseUrl(settings);
 
-  const newOrdersCount = useMemo(
-    () => orders.filter((o) => o.orderStatus === 'NEW').length,
+  const pendingPaymentCount = useMemo(
+    () =>
+      orders.filter(
+        (o) => normalizeOrderStatus(o.orderStatus, o.paymentStatus) === ORDER_STATUS.PENDING
+      ).length,
     [orders]
   );
 
-  const activeKitchenCount = useMemo(
-    () => orders.filter((o) => !['SERVED', 'CANCELLED'].includes(o.orderStatus)).length,
+  const acceptedKitchenCount = useMemo(
+    () =>
+      orders.filter(
+        (o) => normalizeOrderStatus(o.orderStatus, o.paymentStatus) === ORDER_STATUS.ACCEPTED
+      ).length,
     [orders]
   );
+
+  const activeLiveOrdersCount = pendingPaymentCount + acceptedKitchenCount;
 
   if (authChecking) {
     return (
@@ -115,9 +124,9 @@ export default function AdminLayout() {
             const Icon = item.icon;
             const badge =
               item.to === '/orders'
-                ? newOrdersCount
+                ? activeLiveOrdersCount
                 : item.to === '/kitchen'
-                  ? activeKitchenCount
+                  ? acceptedKitchenCount
                   : 0;
             return (
               <NavLink
@@ -197,10 +206,15 @@ export default function AdminLayout() {
           </div>
 
           <div className="admin-topbar__right">
-            {newOrdersCount > 0 ? (
-              <Link to="/kitchen" className="badge badge-limited" style={{ padding: '0.36rem 0.78rem' }}>
+            {acceptedKitchenCount > 0 ? (
+              <Link to="/kitchen" className="badge badge-gold" style={{ padding: '0.36rem 0.78rem' }}>
                 <Bell size={13} />
-                {newOrdersCount} New {newOrdersCount === 1 ? 'Order' : 'Orders'}
+                {acceptedKitchenCount} Accepted to Serve
+              </Link>
+            ) : pendingPaymentCount > 0 ? (
+              <Link to="/orders" className="badge badge-limited" style={{ padding: '0.36rem 0.78rem' }}>
+                <Bell size={13} />
+                {pendingPaymentCount} Pending Payment
               </Link>
             ) : null}
 

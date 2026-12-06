@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 import { AVAILABILITY } from '../../../../shared/constants/availability.js';
+import { normalizeOrderStatus, ORDER_STATUS } from '../../../../shared/constants/orderStatus.js';
 
 export function AvailabilityBadge({ availability }) {
   if (availability === AVAILABILITY.UNAVAILABLE) {
@@ -33,16 +34,18 @@ export function DietIndicator({ isVeg = false }) {
   );
 }
 
-export function OrderStatusBadge({ status }) {
+export function OrderStatusBadge({ status, paymentStatus }) {
+  const normalized = paymentStatus
+    ? normalizeOrderStatus(status, paymentStatus)
+    : normalizeOrderStatus(status, status === ORDER_STATUS.ACCEPTED ? 'PAID' : 'PENDING');
+
   const map = {
-    NEW: { label: 'New Order', cls: 'badge-limited' },
-    ACCEPTED: { label: 'Accepted', cls: 'badge-gold' },
-    PREPARING: { label: 'Preparing', cls: 'badge-burgundy' },
-    READY: { label: 'Ready to Serve', cls: 'badge-available' },
-    SERVED: { label: 'Served', cls: 'badge-available' },
-    CANCELLED: { label: 'Cancelled', cls: 'badge-unavailable' },
+    [ORDER_STATUS.PENDING]: { label: 'Payment Pending', cls: 'badge-limited' },
+    [ORDER_STATUS.ACCEPTED]: { label: 'Accepted', cls: 'badge-gold' },
+    [ORDER_STATUS.SERVED]: { label: 'Served', cls: 'badge-available' },
+    [ORDER_STATUS.CANCELLED]: { label: 'Cancelled', cls: 'badge-unavailable' },
   };
-  const cfg = map[status] || { label: status, cls: 'badge-gold' };
+  const cfg = map[normalized] || { label: normalized, cls: 'badge-gold' };
   return <span className={`badge ${cfg.cls}`}>{cfg.label}</span>;
 }
 

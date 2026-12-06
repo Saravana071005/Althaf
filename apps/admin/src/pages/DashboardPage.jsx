@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { AVAILABILITY } from '../../../../shared/constants/availability.js';
+import { normalizeOrderStatus, ORDER_STATUS } from '../../../../shared/constants/orderStatus.js';
 import { formatCurrency, formatRelativeTime, formatTableLabel } from '../../../../shared/utils/formatters.js';
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadges';
 import { useAdmin } from '../context/AdminContext';
@@ -26,13 +27,22 @@ export default function DashboardPage() {
     const limitedProducts = products.filter((p) => p.availability === AVAILABILITY.LIMITED).length;
     const unavailableProducts = products.filter((p) => p.availability === AVAILABILITY.UNAVAILABLE).length;
 
-    const totalOrders = orders.length;
-    const pendingOrders = orders.filter(
-      (o) => !['SERVED', 'CANCELLED'].includes(o.orderStatus)
-    ).length;
-    const completedOrders = orders.filter((o) => o.orderStatus === 'SERVED').length;
+    const normalizedOrders = orders.map((o) => ({
+      ...o,
+      orderStatus: normalizeOrderStatus(o.orderStatus, o.paymentStatus),
+    }));
 
-    const nonCancelled = orders.filter((o) => o.orderStatus !== 'CANCELLED');
+    const totalOrders = normalizedOrders.length;
+    const pendingOrders = normalizedOrders.filter(
+      (o) => ![ORDER_STATUS.SERVED, ORDER_STATUS.CANCELLED].includes(o.orderStatus)
+    ).length;
+    const completedOrders = normalizedOrders.filter(
+      (o) => o.orderStatus === ORDER_STATUS.SERVED
+    ).length;
+
+    const nonCancelled = normalizedOrders.filter(
+      (o) => o.orderStatus !== ORDER_STATUS.CANCELLED
+    );
     const paidRevenue = nonCancelled
       .filter((o) => o.paymentStatus === 'PAID')
       .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
@@ -233,7 +243,7 @@ export default function DashboardPage() {
                     <span style={{ marginRight: 6, fontSize: '0.78rem', fontWeight: 700 }}>{ord.paymentMethod}</span>
                     <PaymentStatusBadge status={ord.paymentStatus} />
                   </td>
-                  <td><OrderStatusBadge status={ord.orderStatus} /></td>
+                  <td><OrderStatusBadge status={ord.orderStatus} paymentStatus={ord.paymentStatus} /></td>
                   <td style={{ color: 'var(--color-muted)', fontSize: '0.8rem' }}>{formatRelativeTime(ord.createdAt)}</td>
                 </tr>
               ))}

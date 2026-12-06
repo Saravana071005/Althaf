@@ -153,7 +153,7 @@ export async function seedInitialDatabase() {
           items: [snap('AFC-104', 1), snap('AFC-110', 2)],
           paymentMethod: PAYMENT_METHODS.CASH,
           paymentStatus: PAYMENT_STATUS.PENDING,
-          orderStatus: ORDER_STATUS.NEW,
+          orderStatus: ORDER_STATUS.PENDING,
           customerNote: 'Medium spice level',
         },
         {
@@ -162,7 +162,7 @@ export async function seedInitialDatabase() {
           items: [snap('AFC-101', 2), snap('AFC-116', 1), snap('AFC-125', 2)],
           paymentMethod: PAYMENT_METHODS.UPI,
           paymentStatus: PAYMENT_STATUS.PENDING,
-          orderStatus: ORDER_STATUS.PREPARING,
+          orderStatus: ORDER_STATUS.PENDING,
           customerNote: '',
         },
         {
@@ -171,7 +171,7 @@ export async function seedInitialDatabase() {
           items: [snap('AFC-113', 1), snap('AFC-119', 1)],
           paymentMethod: PAYMENT_METHODS.CASH,
           paymentStatus: PAYMENT_STATUS.PAID,
-          orderStatus: ORDER_STATUS.READY,
+          orderStatus: ORDER_STATUS.ACCEPTED,
           customerNote: 'Extra mint chutney',
           paidAt: new Date(),
         },
@@ -187,4 +187,22 @@ export async function seedInitialDatabase() {
       }
     }
   }
+
+  // 6. Safe, non-destructive compatibility migration for historical orders using legacy statuses
+  await Promise.all([
+    Order.updateMany(
+      {
+        orderStatus: { $in: ['NEW', 'PREPARING', 'READY'] },
+        paymentStatus: PAYMENT_STATUS.PAID,
+      },
+      { $set: { orderStatus: ORDER_STATUS.ACCEPTED } }
+    ),
+    Order.updateMany(
+      {
+        orderStatus: { $in: ['NEW', 'PREPARING', 'READY'] },
+        paymentStatus: { $ne: PAYMENT_STATUS.PAID },
+      },
+      { $set: { orderStatus: ORDER_STATUS.PENDING } }
+    ),
+  ]);
 }

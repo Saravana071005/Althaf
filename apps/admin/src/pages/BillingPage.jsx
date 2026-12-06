@@ -1,40 +1,83 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Printer, Receipt, Search, X } from 'lucide-react';
-import { formatCurrency, formatOrderDateTime, formatTableLabel } from '../../../../shared/utils/formatters.js';
+import { normalizeOrderStatus, ORDER_STATUS } from '../../../../shared/constants/orderStatus.js';
+import { PAYMENT_METHODS, PAYMENT_STATUS } from '../../../../shared/constants/payment.js';
+import {
+  formatCurrency,
+  formatOrderDateTime,
+  formatTableLabel,
+} from '../../../../shared/utils/formatters.js';
 import BrandLogo from '../components/BrandLogo';
 import EmptyState from '../components/EmptyState';
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadges';
 import { useAdmin } from '../context/AdminContext';
 
 export default function BillingPage() {
-  const { orders, settings, markOrderPaid } = useAdmin();
+  const { orders, settings, markOrderPaid, showToast } = useAdmin();
   const [tab, setTab] = useState('pending');
   const [search, setSearch] = useState('');
-  const [billOrder, setBillOrder] = useState(null);
+  const [billOrderId, setBillOrderId] = useState(null);
+  const [markingId, setMarkingId] = useState('');
+
+  const normalizedOrders = useMemo(
+    () =>
+      orders.map((ord) => ({
+        ...ord,
+        orderStatus: normalizeOrderStatus(ord.orderStatus, ord.paymentStatus),
+      })),
+    [orders]
+  );
+
+  const billOrder = useMemo(
+    () => normalizedOrders.find((o) => o._id === billOrderId) || null,
+    [normalizedOrders, billOrderId]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (o.orderStatus === 'CANCELLED' && tab === 'pending') return false;
+    return normalizedOrders.filter((o) => {
+      if (o.orderStatus === ORDER_STATUS.CANCELLED && tab === 'pending') return false;
       const matchTab =
         tab === 'all' ||
-        (tab === 'pending' && o.paymentStatus === 'PENDING') ||
-        (tab === 'paid' && o.paymentStatus === 'PAID');
+        (tab === 'pending' && o.paymentStatus === PAYMENT_STATUS.PENDING) ||
+        (tab === 'paid' && o.paymentStatus === PAYMENT_STATUS.PAID);
       const matchQ =
         !q ||
         o.orderCode.toLowerCase().includes(q) ||
         formatTableLabel(o.tableNumber).toLowerCase().includes(q);
       return matchTab && matchQ;
     });
-  }, [orders, tab, search]);
+  }, [normalizedOrders, tab, search]);
 
-  const pendingCash = orders
-    .filter((o) => o.paymentStatus === 'PENDING' && o.orderStatus !== 'CANCELLED' && o.paymentMethod === 'CASH')
+  const pendingCash = normalizedOrders
+    .filter(
+      (o) =>
+        o.paymentStatus === PAYMENT_STATUS.PENDING &&
+        o.orderStatus !== ORDER_STATUS.CANCELLED &&
+        o.paymentMethod === PAYMENT_METHODS.CASH
+    )
     .reduce((s, o) => s + Number(o.totalAmount || 0), 0);
 
-  const pendingUpi = orders
-    .filter((o) => o.paymentStatus === 'PENDING' && o.orderStatus !== 'CANCELLED' && o.paymentMethod === 'UPI')
+  const pendingUpi = normalizedOrders
+    .filter(
+      (o) =>
+        o.paymentStatus === PAYMENT_STATUS.PENDING &&
+        o.orderStatus !== ORDER_STATUS.CANCELLED &&
+        o.paymentMethod === PAYMENT_METHODS.UPI
+    )
     .reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+
+  const handleMarkPaid = async (orderId) => {
+    if (markingId === orderId) return;
+    setMarkingId(orderId);
+    try {
+      await markOrderPaid(orderId);
+    } catch (err) {
+      showToast(err.message || 'Unable to verify payment.', 'error');
+    } finally {
+      setMarkingId('');
+    }
+  };
 
   return (
     <div>
@@ -51,7 +94,9 @@ export default function BillingPage() {
         </div>
         <div className="card kpi-card">
           <div className="kpi-card__label">Paid Bills</div>
-          <div className="kpi-card__value">{orders.filter((o) => o.paymentStatus === 'PAID').length}</div>
+          <div className="kpi-card__value">
+            {normalizedOrders.filter((o) => o.paymentStatus === PAYMENT_STATUS.PAID).length}
+          </div>
           <div className="kpi-card__sub">Completed settlements</div>
         </div>
       </div>
@@ -82,37 +127,45 @@ export default function BillingPage() {
                   <th>Total</th>
                   <th>Method</th>
                   <th>Payment</th>
-                  <th>Kitchen</th>
+                  <th>Order Status</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((ord) => (
-                  <tr key={ord._id}>
-                    <td>
-                      <strong>{ord.orderCode}</strong>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--color-muted)' }}>{formatOrderDateTime(ord.createdAt)}</div>
-                    </td>
-                    <td>{formatTableLabel(ord.tableNumber)}</td>
-                    <td style={{ maxWidth: 240 }}>{ord.items.map((i) => `${i.productName} ×${i.quantity}`).join(', ')}</td>
-                    <td><strong>{formatCurrency(ord.totalAmount)}</strong></td>
-                    <td><span className="badge badge-gold">{ord.paymentMethod}</span></td>
-                    <td><PaymentStatusBadge status={ord.paymentStatus} /></td>
-                    <td><OrderStatusBadge status={ord.orderStatus} /></td>
-                    <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
-                        {ord.paymentStatus === 'PENDING' && ord.orderStatus !== 'CANCELLED' ? (
-                          <button type="button" className="btn btn-success btn-sm" onClick={() => markOrderPaid(ord._id)}>
-                            <CheckCircle2 size={14} /> Mark Paid
+                {filtered.map((ord) => {
+                  const isMarking = markingId === ord._id;
+                  return (
+                    <tr key={ord._id}>
+                      <td>
+                        <strong>{ord.orderCode}</strong>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--color-muted)' }}>{formatOrderDateTime(ord.createdAt)}</div>
+                      </td>
+                      <td>{formatTableLabel(ord.tableNumber)}</td>
+                      <td style={{ maxWidth: 240 }}>{ord.items.map((i) => `${i.productName} ×${i.quantity}`).join(', ')}</td>
+                      <td><strong>{formatCurrency(ord.totalAmount)}</strong></td>
+                      <td><span className="badge badge-gold">{ord.paymentMethod}</span></td>
+                      <td><PaymentStatusBadge status={ord.paymentStatus} /></td>
+                      <td><OrderStatusBadge status={ord.orderStatus} paymentStatus={ord.paymentStatus} /></td>
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+                          {ord.paymentStatus === PAYMENT_STATUS.PENDING && ord.orderStatus !== ORDER_STATUS.CANCELLED ? (
+                            <button
+                              type="button"
+                              className="btn btn-success btn-sm"
+                              disabled={isMarking}
+                              onClick={() => handleMarkPaid(ord._id)}
+                            >
+                              <CheckCircle2 size={14} /> {isMarking ? 'Saving...' : 'Mark Paid'}
+                            </button>
+                          ) : null}
+                          <button type="button" className="btn btn-outline btn-sm" onClick={() => setBillOrderId(ord._id)}>
+                            <Printer size={14} /> Bill
                           </button>
-                        ) : null}
-                        <button type="button" className="btn btn-outline btn-sm" onClick={() => setBillOrder(ord)}>
-                          <Printer size={14} /> Bill
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -124,7 +177,7 @@ export default function BillingPage() {
           <div className="modal-card modal-card--sm">
             <div className="modal-header no-print">
               <h3 className="modal-title">Receipt — {billOrder.orderCode}</h3>
-              <button type="button" className="modal-close-btn" onClick={() => setBillOrder(null)}><X size={18} /></button>
+              <button type="button" className="modal-close-btn" onClick={() => setBillOrderId(null)}><X size={18} /></button>
             </div>
             <div className="modal-body" style={{ background: '#fff' }}>
               <div style={{ textAlign: 'center', marginBottom: '0.9rem', paddingBottom: '0.8rem', borderBottom: '1px dashed #ccc' }}>
@@ -150,11 +203,20 @@ export default function BillingPage() {
                 <span>Payment: {billOrder.paymentMethod}</span>
                 <PaymentStatusBadge status={billOrder.paymentStatus} />
               </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, fontSize: '0.84rem' }}>
+                <span>Order Status:</span>
+                <OrderStatusBadge status={billOrder.orderStatus} paymentStatus={billOrder.paymentStatus} />
+              </div>
             </div>
             <div className="modal-footer no-print">
-              {billOrder.paymentStatus === 'PENDING' && billOrder.orderStatus !== 'CANCELLED' ? (
-                <button type="button" className="btn btn-success" onClick={async () => { const u = await markOrderPaid(billOrder._id); setBillOrder(u); }}>
-                  <CheckCircle2 size={15} /> Mark Paid
+              {billOrder.paymentStatus === PAYMENT_STATUS.PENDING && billOrder.orderStatus !== ORDER_STATUS.CANCELLED ? (
+                <button
+                  type="button"
+                  className="btn btn-success"
+                  disabled={markingId === billOrder._id}
+                  onClick={() => handleMarkPaid(billOrder._id)}
+                >
+                  <CheckCircle2 size={15} /> {markingId === billOrder._id ? 'Saving...' : 'Mark Paid'}
                 </button>
               ) : null}
               <button type="button" className="btn btn-primary" onClick={() => window.print()}>

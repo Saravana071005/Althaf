@@ -9,6 +9,7 @@ const SESSION_CART_KEY = 'altaf_ordering_session_cart_v3';
 const SESSION_LOCKED_TABLE_KEY = 'altaf_ordering_locked_table_v3';
 const SESSION_LAST_ORDERED_TABLE_KEY = 'altaf_ordering_last_table_v3';
 const SESSION_LAST_ORDER_CODE_KEY = 'altaf_ordering_last_code_v3';
+const SESSION_CANCEL_TOKENS_KEY = 'altaf_ordering_cancel_tokens_v1';
 
 function readSession(key, fallback) {
   try {
@@ -29,6 +30,27 @@ function writeSession(key, value) {
   } catch {
     // ignore storage errors
   }
+}
+
+function saveCancellationTokenForOrder(order, token) {
+  if (!order || !token) return;
+  const existing = readSession(SESSION_CANCEL_TOKENS_KEY, {});
+  const next = {
+    ...(existing && typeof existing === 'object' ? existing : {}),
+  };
+  if (order._id) next[order._id] = token;
+  if (order.orderCode) next[order.orderCode] = token;
+  writeSession(SESSION_CANCEL_TOKENS_KEY, next);
+}
+
+function lookupCancellationToken(orderOrId) {
+  const stored = readSession(SESSION_CANCEL_TOKENS_KEY, {});
+  if (!stored || typeof stored !== 'object') return '';
+  if (typeof orderOrId === 'string') {
+    return stored[orderOrId] || '';
+  }
+  if (!orderOrId) return '';
+  return stored[orderOrId._id] || stored[orderOrId.orderCode] || '';
 }
 
 function isValidTableNumber(val) {
@@ -244,7 +266,7 @@ export function OrderingProvider({ children }) {
       const cart = getCartForTable(tableNumber);
       if (cart.length === 0) throw new Error('Your cart is empty.');
 
-      const order = await apiRequest('/api/orders', {
+      const created = await apiRequest('/api/orders', {
         method: 'POST',
         body: JSON.stringify({
           tableNumber: Number(tableNumber),
@@ -253,6 +275,11 @@ export function OrderingProvider({ children }) {
           items: cart.map((i) => ({ product: i.productMongoId, quantity: i.quantity })),
         }),
       });
+
+      const { cancellationToken, ...order } = created || {};
+      if (cancellationToken) {
+        saveCancellationTokenForOrder(order, cancellationToken);
+      }
 
       clearCart(tableNumber);
       setLastOrderCode(order.orderCode);
@@ -263,6 +290,37 @@ export function OrderingProvider({ children }) {
       return order;
     },
     [clearCart, getCartForTable, loadSharedMenuData]
+  );
+
+  const getCancellationToken = useCallback(
+    (orderOrId) => lookupCancellationToken(orderOrId),
+    []
+  );
+
+  const cancelCustomerOrder = useCallback(
+    async (order) => {
+      const cancellationToken = lookupCancellationToken(order);
+      if (!cancellationToken) {
+        throw new Error('Order cancellation is only available in the ordering session that placed it.');
+      }
+
+      const idOrCode = order?._id || order?.orderCode;
+      if (!idOrCode) {
+        throw new Error('Order identifier is missing.');
+      }
+
+      const updated = await apiRequest(
+        `/api/orders/${encodeURIComponent(idOrCode)}/cancel`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ cancellationToken }),
+        }
+      );
+
+      showToast(`Order ${updated.orderCode} has been cancelled.`, 'info');
+      return updated;
+    },
+    [showToast]
   );
 
   const value = useMemo(
@@ -284,6 +342,8 @@ export function OrderingProvider({ children }) {
       updateCartQuantity,
       removeFromCart,
       placeOrder,
+      getCancellationToken,
+      cancelCustomerOrder,
     }),
     [
       products,
@@ -303,6 +363,8 @@ export function OrderingProvider({ children }) {
       updateCartQuantity,
       removeFromCart,
       placeOrder,
+      getCancellationToken,
+      cancelCustomerOrder,
     ]
   );
 

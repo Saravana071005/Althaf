@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  cancelOrderByCustomer,
   createOrder,
   getOrderById,
   listOrders,
@@ -12,6 +13,7 @@ const router = Router();
 
 router.use(requireDatabase);
 router.post('/', createOrder);
+router.post('/:id/cancel', cancelOrderByCustomer);
 router.get('/', requireAuth, requireAdminRole, listOrders);
 router.get('/:id', getOrderById);
 router.patch('/:id/status', requireAuth, requireAdminRole, updateOrderStatus);

@@ -1,6 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Clock, CheckCircle2, XCircle } from 'lucide-react';
-import { ORDER_STATUS } from '../../../../shared/constants/orderStatus.js';
+import {
+  Search,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Utensils,
+  CheckCheck,
+} from 'lucide-react';
+import { normalizeOrderStatus, ORDER_STATUS } from '../../../../shared/constants/orderStatus.js';
+import { PAYMENT_STATUS } from '../../../../shared/constants/payment.js';
 import {
   formatCurrency,
   formatOrderTime,
@@ -14,10 +22,8 @@ import { useAdmin } from '../context/AdminContext';
 
 const STATUS_FILTERS = [
   { key: 'ALL', label: 'All Orders' },
-  { key: ORDER_STATUS.NEW, label: 'New' },
+  { key: ORDER_STATUS.PENDING, label: 'Payment Pending' },
   { key: ORDER_STATUS.ACCEPTED, label: 'Accepted' },
-  { key: ORDER_STATUS.PREPARING, label: 'Preparing' },
-  { key: ORDER_STATUS.READY, label: 'Ready' },
   { key: ORDER_STATUS.SERVED, label: 'Served' },
   { key: ORDER_STATUS.CANCELLED, label: 'Cancelled' },
 ];
@@ -28,10 +34,20 @@ export default function LiveOrdersPage() {
   const [tableFilter, setTableFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [cancellingOrder, setCancellingOrder] = useState(null);
+  const [busyOrderId, setBusyOrderId] = useState('');
+
+  const normalizedOrders = useMemo(
+    () =>
+      orders.map((order) => ({
+        ...order,
+        orderStatus: normalizeOrderStatus(order.orderStatus, order.paymentStatus),
+      })),
+    [orders]
+  );
 
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return orders.filter((order) => {
+    return normalizedOrders.filter((order) => {
       const matchStatus = statusFilter === 'ALL' || order.orderStatus === statusFilter;
       const matchTable = tableFilter === 'ALL' || order.tableNumber === Number(tableFilter);
       const matchQ =
@@ -41,7 +57,45 @@ export default function LiveOrdersPage() {
         order.items.some((i) => i.productName.toLowerCase().includes(q));
       return matchStatus && matchTable && matchQ;
     });
-  }, [orders, statusFilter, tableFilter, searchQuery]);
+  }, [normalizedOrders, statusFilter, tableFilter, searchQuery]);
+
+  const handleMarkPaid = async (orderId) => {
+    if (busyOrderId === orderId) return;
+    setBusyOrderId(orderId);
+    try {
+      await markOrderPaid(orderId);
+    } catch (err) {
+      showToast(err.message || 'Unable to verify payment.', 'error');
+    } finally {
+      setBusyOrderId('');
+    }
+  };
+
+  const handleMarkServed = async (orderId) => {
+    if (busyOrderId === orderId) return;
+    setBusyOrderId(orderId);
+    try {
+      await updateOrderStatus(orderId, ORDER_STATUS.SERVED);
+    } catch (err) {
+      showToast(err.message || 'Unable to mark order as served.', 'error');
+    } finally {
+      setBusyOrderId('');
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!cancellingOrder || busyOrderId) return;
+    const targetId = cancellingOrder._id;
+    setBusyOrderId(targetId);
+    try {
+      await updateOrderStatus(targetId, ORDER_STATUS.CANCELLED);
+      setCancellingOrder(null);
+    } catch (err) {
+      showToast(err.message || 'Unable to cancel order.', 'error');
+    } finally {
+      setBusyOrderId('');
+    }
+  };
 
   return (
     <div>
@@ -79,7 +133,9 @@ export default function LiveOrdersPage() {
         <div className="filter-pills-scroll">
           {STATUS_FILTERS.map((f) => {
             const count =
-              f.key === 'ALL' ? orders.length : orders.filter((o) => o.orderStatus === f.key).length;
+              f.key === 'ALL'
+                ? normalizedOrders.length
+                : normalizedOrders.filter((o) => o.orderStatus === f.key).length;
             return (
               <button
                 key={f.key}
@@ -95,96 +151,150 @@ export default function LiveOrdersPage() {
       </div>
 
       {filteredOrders.length === 0 ? (
-        <EmptyState icon={Clock} title="No orders found" description="Incoming orders from Customer QR Ordering appear here in real time." />
+        <EmptyState
+          icon={Clock}
+          title="No orders found"
+          description="Incoming orders from Customer QR Ordering appear here automatically."
+        />
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: '1rem' }}>
-          {filteredOrders.map((order) => (
-            <article key={order._id} className="card" style={{ padding: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <strong style={{ fontSize: '1.12rem', color: 'var(--color-burgundy-dark)' }}>{order.orderCode}</strong>
-                    <span className="badge badge-burgundy">{formatTableLabel(order.tableNumber)}</span>
+          {filteredOrders.map((order) => {
+            const isBusy = busyOrderId === order._id;
+            const isCancelled = order.orderStatus === ORDER_STATUS.CANCELLED;
+            const isServed = order.orderStatus === ORDER_STATUS.SERVED;
+            const isPaid = order.paymentStatus === PAYMENT_STATUS.PAID;
+            const isAcceptedPaid = isPaid && order.orderStatus === ORDER_STATUS.ACCEPTED;
+            const isPendingPayment = !isCancelled && !isPaid;
+
+            return (
+              <article key={order._id} className="card" style={{ padding: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <strong style={{ fontSize: '1.12rem', color: 'var(--color-burgundy-dark)' }}>{order.orderCode}</strong>
+                      <span className="badge badge-burgundy">{formatTableLabel(order.tableNumber)}</span>
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--color-muted)' }}>
+                      {formatOrderTime(order.createdAt)} ({formatRelativeTime(order.createdAt)})
+                    </div>
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--color-muted)' }}>
-                    {formatOrderTime(order.createdAt)} ({formatRelativeTime(order.createdAt)})
-                  </div>
+                  <OrderStatusBadge status={order.orderStatus} paymentStatus={order.paymentStatus} />
                 </div>
-                <OrderStatusBadge status={order.orderStatus} />
-              </div>
 
-              <div style={{ background: 'var(--color-ivory)', borderRadius: 'var(--radius-sm)', padding: '0.7rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.32rem', fontSize: '0.88rem' }}>
-                {order.items.map((item, idx) => (
-                  <div key={`${item.productId}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{item.productName} × <strong>{item.quantity}</strong></span>
-                    <span style={{ fontWeight: 600 }}>{formatCurrency(item.lineTotal)}</span>
-                  </div>
-                ))}
-                {order.customerNote ? (
-                  <div style={{ marginTop: 4, paddingTop: 4, borderTop: '1px dashed var(--color-border-strong)', fontSize: '0.78rem', color: 'var(--color-muted)' }}>
-                    Note: {order.customerNote}
-                  </div>
-                ) : null}
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: '1.1rem', color: 'var(--color-burgundy-dark)' }}>{formatCurrency(order.totalAmount)}</strong>
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
-                  <span className="badge badge-gold">{order.paymentMethod}</span>
-                  <PaymentStatusBadge status={order.paymentStatus} />
-                </div>
-              </div>
-
-              <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '0.7rem', display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <select
-                  className="select-field"
-                  style={{ width: 'auto', minWidth: 140, padding: '0.36rem 0.6rem', fontSize: '0.84rem' }}
-                  value={order.orderStatus}
-                  onChange={async (e) => {
-                    if (e.target.value === ORDER_STATUS.CANCELLED) {
-                      setCancellingOrder(order);
-                    } else {
-                      try {
-                        await updateOrderStatus(order._id, e.target.value);
-                      } catch (err) {
-                        showToast(err.message, 'error');
-                      }
-                    }
-                  }}
-                >
-                  {Object.values(ORDER_STATUS).map((st) => (
-                    <option key={st} value={st}>{st}</option>
+                <div style={{ background: 'var(--color-ivory)', borderRadius: 'var(--radius-sm)', padding: '0.7rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.32rem', fontSize: '0.88rem' }}>
+                  {order.items.map((item, idx) => (
+                    <div key={`${item.productId}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>{item.productName} × <strong>{item.quantity}</strong></span>
+                      <span style={{ fontWeight: 600 }}>{formatCurrency(item.lineTotal)}</span>
+                    </div>
                   ))}
-                </select>
-
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
-                  {order.paymentStatus === 'PENDING' && order.orderStatus !== 'CANCELLED' ? (
-                    <button type="button" className="btn btn-success btn-sm" onClick={() => markOrderPaid(order._id)}>
-                      <CheckCircle2 size={14} /> Mark Paid
-                    </button>
-                  ) : null}
-                  {order.orderStatus !== 'CANCELLED' && order.orderStatus !== 'SERVED' ? (
-                    <button type="button" className="btn btn-danger btn-sm" onClick={() => setCancellingOrder(order)}>
-                      <XCircle size={14} />
-                    </button>
+                  {order.customerNote ? (
+                    <div style={{ marginTop: 4, paddingTop: 4, borderTop: '1px dashed var(--color-border-strong)', fontSize: '0.78rem', color: 'var(--color-muted)' }}>
+                      Note: {order.customerNote}
+                    </div>
                   ) : null}
                 </div>
-              </div>
-            </article>
-          ))}
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: '1.1rem', color: 'var(--color-burgundy-dark)' }}>{formatCurrency(order.totalAmount)}</strong>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <span className="badge badge-gold">{order.paymentMethod}</span>
+                    <PaymentStatusBadge status={order.paymentStatus} />
+                  </div>
+                </div>
+
+                <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '0.7rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  {isPendingPayment ? (
+                    <>
+                      <span style={{ fontSize: '0.78rem', color: '#92400e', fontWeight: 600 }}>
+                        Verify {order.paymentMethod} payment to accept
+                      </span>
+                      <div style={{ display: 'flex', gap: '0.4rem', marginLeft: 'auto' }}>
+                        <button
+                          type="button"
+                          className="btn btn-success btn-sm"
+                          disabled={isBusy}
+                          onClick={() => handleMarkPaid(order._id)}
+                        >
+                          <CheckCircle2 size={14} /> {isBusy ? 'Saving...' : 'Mark Paid'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          disabled={isBusy}
+                          title="Cancel unpaid order"
+                          onClick={() => setCancellingOrder(order)}
+                        >
+                          <XCircle size={14} />
+                        </button>
+                      </div>
+                    </>
+                  ) : isAcceptedPaid ? (
+                    <>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--status-available-text)', fontWeight: 600 }}>
+                        Payment verified • Ready to serve
+                      </span>
+                      <div style={{ display: 'flex', gap: '0.4rem', marginLeft: 'auto' }}>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={isBusy}
+                          onClick={() => handleMarkServed(order._id)}
+                        >
+                          <Utensils size={14} /> {isBusy ? 'Saving...' : 'Mark as Served'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          disabled={isBusy}
+                          title="Cancel paid order (manual refund required)"
+                          onClick={() => setCancellingOrder(order)}
+                        >
+                          <XCircle size={14} />
+                        </button>
+                      </div>
+                    </>
+                  ) : isServed ? (
+                    <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span className="badge badge-available">
+                        <CheckCheck size={14} /> Completed • Served
+                      </span>
+                      <span style={{ fontSize: '0.76rem', color: 'var(--color-muted)' }}>
+                        Payment: {order.paymentStatus}
+                      </span>
+                    </div>
+                  ) : (
+                    <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span className="badge badge-unavailable">
+                        <XCircle size={14} /> Cancelled
+                      </span>
+                      {isPaid ? (
+                        <span style={{ fontSize: '0.76rem', color: 'var(--status-unavailable-text)', fontWeight: 600 }}>
+                          Paid order — handle refund manually
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
       <ConfirmDialog
         open={Boolean(cancellingOrder)}
-        title="Cancel Dine-In Order?"
-        message={cancellingOrder ? `Cancel Order ${cancellingOrder.orderCode}?` : ''}
+        title={cancellingOrder?.paymentStatus === PAYMENT_STATUS.PAID ? 'Cancel Paid Order?' : 'Cancel Dine-In Order?'}
+        message={
+          cancellingOrder
+            ? cancellingOrder.paymentStatus === PAYMENT_STATUS.PAID
+              ? `Order ${cancellingOrder.orderCode} is already PAID (${formatCurrency(cancellingOrder.totalAmount)}). Cancelling does NOT issue an automatic refund — staff must process any customer refund manually. Confirm cancellation?`
+              : `Cancel unpaid Order ${cancellingOrder.orderCode}?`
+            : ''
+        }
         confirmLabel="Cancel Order"
         variant="danger"
-        onConfirm={async () => {
-          if (cancellingOrder) await updateOrderStatus(cancellingOrder._id, ORDER_STATUS.CANCELLED);
-          setCancellingOrder(null);
-        }}
+        onConfirm={handleConfirmCancel}
         onCancel={() => setCancellingOrder(null)}
       />
     </div>

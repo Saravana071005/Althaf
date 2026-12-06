@@ -5,9 +5,11 @@ import { ORDER_STATUS } from '../constants/orderStatus.js';
 import { PAYMENT_STATUS } from '../constants/payment.js';
 import { TABLE_OCCUPANCY } from '../constants/tables.js';
 import { emitRealtimeEvent } from '../services/socketService.js';
+import { sanitizeOrderForResponse } from './orderController.js';
 import { asyncHandler, sendError, sendSuccess } from '../utils/apiResponse.js';
 
-function enrichTableRecord(table, tableOrders) {
+function enrichTableRecord(table, rawTableOrders) {
+  const tableOrders = rawTableOrders.map(sanitizeOrderForResponse);
   const activeOrders = tableOrders.filter(
     (o) =>
       o.orderStatus !== ORDER_STATUS.CANCELLED &&
@@ -39,7 +41,7 @@ function enrichTableRecord(table, tableOrders) {
 export const listTables = asyncHandler(async (req, res) => {
   const [tables, orders] = await Promise.all([
     Table.find().sort({ tableNumber: 1 }).lean(),
-    Order.find().sort({ createdAt: -1 }).lean(),
+    Order.find().select('-cancellationTokenHash').sort({ createdAt: -1 }).lean(),
   ]);
 
   const enriched = tables.map((table) => {
@@ -62,6 +64,7 @@ export const getTableById = asyncHandler(async (req, res) => {
   }
 
   const orders = await Order.find({ tableNumber: table.tableNumber })
+    .select('-cancellationTokenHash')
     .sort({ createdAt: -1 })
     .lean();
 

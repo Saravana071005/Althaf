@@ -3,12 +3,46 @@ import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Table } from '../models/Table.js';
 import { AVAILABILITY } from '../constants/availability.js';
-import { ORDER_STATUS, ORDER_STATUS_LIST } from '../constants/orderStatus.js';
+import {
+  normalizeOrderStatus,
+  ORDER_STATUS,
+  ORDER_STATUS_LIST,
+} from '../constants/orderStatus.js';
 import { PAYMENT_METHODS, PAYMENT_STATUS } from '../constants/payment.js';
 import { TABLE_COUNT, TABLE_OCCUPANCY } from '../constants/tables.js';
 import { emitRealtimeEvent } from '../services/socketService.js';
 import { asyncHandler, sendError, sendSuccess } from '../utils/apiResponse.js';
+import {
+  generateCancellationToken,
+  hashCancellationToken,
+  verifyCancellationToken,
+} from '../utils/cancellationToken.js';
 import { generateUniqueOrderCode } from '../utils/orderCode.js';
+
+const ADMIN_UPDATABLE_STATUSES = [
+  ORDER_STATUS.ACCEPTED,
+  ORDER_STATUS.SERVED,
+  ORDER_STATUS.CANCELLED,
+];
+
+export function buildOrderLookupQuery(idParam) {
+  const decoded = decodeURIComponent(String(idParam || '')).trim();
+  if (!decoded) return null;
+  if (mongoose.isValidObjectId(decoded)) {
+    return { _id: decoded };
+  }
+  const normalizedCode = decoded.startsWith('#') ? decoded : `#${decoded}`;
+  return { orderCode: normalizedCode };
+}
+
+export function sanitizeOrderForResponse(doc) {
+  if (!doc) return null;
+  const obj = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+  delete obj.cancellationTokenHash;
+  delete obj.cancellationToken;
+  obj.orderStatus = normalizeOrderStatus(obj.orderStatus, obj.paymentStatus);
+  return obj;
+}
 
 export async function refreshTableOccupancy(tableNumber) {
   const activeOrdersExist = await Order.exists({
@@ -92,6 +126,8 @@ export const createOrder = asyncHandler(async (req, res) => {
 
   const totalAmount = snapshotItems.reduce((sum, item) => sum + item.lineTotal, 0);
   const orderCode = await generateUniqueOrderCode(Order);
+  const cancellationToken = generateCancellationToken();
+  const cancellationTokenHash = hashCancellationToken(cancellationToken);
 
   const created = await Order.create({
     orderCode,
@@ -100,26 +136,30 @@ export const createOrder = asyncHandler(async (req, res) => {
     totalAmount,
     paymentMethod,
     paymentStatus: PAYMENT_STATUS.PENDING,
-    orderStatus: ORDER_STATUS.NEW,
+    orderStatus: ORDER_STATUS.PENDING,
     customerNote: String(customerNote || '').trim(),
+    cancellationTokenHash,
   });
 
   await refreshTableOccupancy(parsedTable);
 
-  const orderObj = created.toObject();
-  emitRealtimeEvent('order:created', { order: orderObj });
+  const sanitizedOrder = sanitizeOrderForResponse(created);
+  emitRealtimeEvent('order:created', { order: sanitizedOrder });
   emitRealtimeEvent('table:updated', { tableNumber: parsedTable });
 
-  return sendSuccess(res, orderObj, 'Dine-in order placed successfully.', 201);
+  // Return plaintext cancellationToken once at creation; never store or broadcast it
+  return sendSuccess(
+    res,
+    { ...sanitizedOrder, cancellationToken },
+    'Dine-in order placed successfully.',
+    201
+  );
 });
 
 export const listOrders = asyncHandler(async (req, res) => {
   const { status, tableNumber, search } = req.query;
   const filter = {};
 
-  if (status && ORDER_STATUS_LIST.includes(status)) {
-    filter.orderStatus = status;
-  }
   if (tableNumber && Number.isInteger(Number(tableNumber))) {
     filter.tableNumber = Number(tableNumber);
   }
@@ -129,49 +169,153 @@ export const listOrders = asyncHandler(async (req, res) => {
     filter.$or = [{ orderCode: regex }, { 'items.productName': regex }];
   }
 
-  const orders = await Order.find(filter).sort({ createdAt: -1 }).lean();
-  return sendSuccess(res, orders);
+  const rawOrders = await Order.find(filter)
+    .select('-cancellationTokenHash')
+    .sort({ createdAt: -1 })
+    .lean();
+
+  let sanitized = rawOrders.map(sanitizeOrderForResponse);
+  if (status && ORDER_STATUS_LIST.includes(status)) {
+    sanitized = sanitized.filter((o) => o.orderStatus === status);
+  }
+
+  return sendSuccess(res, sanitized);
 });
 
 export const getOrderById = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const decoded = decodeURIComponent(id);
-  const normalizedCode = decoded.startsWith('#') ? decoded : `#${decoded}`;
+  const query = buildOrderLookupQuery(req.params.id);
+  if (!query) {
+    return sendError(res, 'Order identifier is required.', 400);
+  }
 
-  const query = mongoose.isValidObjectId(decoded)
-    ? { _id: decoded }
-    : { orderCode: normalizedCode };
-
-  const order = await Order.findOne(query).lean();
+  const order = await Order.findOne(query).select('-cancellationTokenHash').lean();
   if (!order) {
     return sendError(res, 'Order not found.', 404);
   }
-  return sendSuccess(res, order);
+  return sendSuccess(res, sanitizeOrderForResponse(order));
 });
 
 export const updateOrderStatus = asyncHandler(async (req, res) => {
-  const { id } = req.params;
   const { orderStatus } = req.body || {};
-
-  if (!ORDER_STATUS_LIST.includes(orderStatus)) {
-    return sendError(res, 'Invalid orderStatus provided.', 400);
+  if (!ADMIN_UPDATABLE_STATUSES.includes(orderStatus)) {
+    return sendError(
+      res,
+      'Invalid orderStatus. Allowed transitions are ACCEPTED, SERVED, or CANCELLED.',
+      400
+    );
   }
 
-  const query = mongoose.isValidObjectId(id) ? { _id: id } : { orderCode: decodeURIComponent(id) };
-  const order = await Order.findOneAndUpdate(
-    query,
-    { $set: { orderStatus } },
-    { new: true }
-  ).lean();
+  const query = buildOrderLookupQuery(req.params.id);
+  if (!query) {
+    return sendError(res, 'Order identifier is required.', 400);
+  }
 
+  const order = await Order.findOne(query);
   if (!order) {
     return sendError(res, 'Order not found.', 404);
   }
 
+  const currentStatus = normalizeOrderStatus(order.orderStatus, order.paymentStatus);
+
+  if (currentStatus === ORDER_STATUS.CANCELLED) {
+    return sendError(res, 'Cancelled orders cannot be modified.', 409);
+  }
+
+  if (currentStatus === ORDER_STATUS.SERVED) {
+    return sendError(res, 'Served orders are completed and cannot change status.', 409);
+  }
+
+  if (orderStatus === ORDER_STATUS.ACCEPTED) {
+    if (order.paymentStatus !== PAYMENT_STATUS.PAID) {
+      return sendError(
+        res,
+        'Unpaid orders cannot be accepted until payment is verified as PAID.',
+        409
+      );
+    }
+    if (currentStatus === ORDER_STATUS.ACCEPTED) {
+      return sendError(res, `Order ${order.orderCode} is already ACCEPTED.`, 409);
+    }
+  }
+
+  if (orderStatus === ORDER_STATUS.SERVED) {
+    if (order.paymentStatus !== PAYMENT_STATUS.PAID) {
+      return sendError(
+        res,
+        'Unpaid orders cannot be served. Verify payment as PAID first.',
+        409
+      );
+    }
+    if (currentStatus !== ORDER_STATUS.ACCEPTED) {
+      return sendError(
+        res,
+        'Only paid orders in ACCEPTED status can be marked as SERVED.',
+        409
+      );
+    }
+  }
+
+  order.orderStatus = orderStatus;
+  if (orderStatus === ORDER_STATUS.CANCELLED) {
+    order.cancelledAt = new Date();
+    order.cancelledBy = 'ADMIN';
+  }
+  await order.save();
+
   await refreshTableOccupancy(order.tableNumber);
 
-  emitRealtimeEvent('order:updated', { order });
+  const sanitized = sanitizeOrderForResponse(order);
+  emitRealtimeEvent('order:updated', { order: sanitized });
   emitRealtimeEvent('table:updated', { tableNumber: order.tableNumber });
 
-  return sendSuccess(res, order, `Order ${order.orderCode} updated to ${orderStatus}.`);
+  return sendSuccess(res, sanitized, `Order ${sanitized.orderCode} updated to ${orderStatus}.`);
+});
+
+export const cancelOrderByCustomer = asyncHandler(async (req, res) => {
+  const query = buildOrderLookupQuery(req.params.id);
+  if (!query) {
+    return sendError(res, 'Order identifier is required.', 400);
+  }
+
+  const submittedToken =
+    req.body?.cancellationToken || req.headers['x-cancellation-token'] || '';
+
+  const order = await Order.findOne(query).select('+cancellationTokenHash');
+  if (!order) {
+    return sendError(res, 'Order not found.', 404);
+  }
+
+  if (!verifyCancellationToken(submittedToken, order.cancellationTokenHash)) {
+    return sendError(res, 'Valid cancellation token is required to cancel this order.', 403);
+  }
+
+  const currentStatus = normalizeOrderStatus(order.orderStatus, order.paymentStatus);
+
+  if (currentStatus === ORDER_STATUS.CANCELLED) {
+    return sendError(res, 'This order has already been cancelled.', 409);
+  }
+
+  if (currentStatus === ORDER_STATUS.SERVED) {
+    return sendError(res, 'Served orders cannot be cancelled.', 409);
+  }
+
+  if (
+    order.paymentStatus === PAYMENT_STATUS.PAID ||
+    currentStatus === ORDER_STATUS.ACCEPTED
+  ) {
+    return sendError(res, 'Please contact restaurant staff to cancel this paid order.', 409);
+  }
+
+  order.orderStatus = ORDER_STATUS.CANCELLED;
+  order.cancelledAt = new Date();
+  order.cancelledBy = 'CUSTOMER';
+  await order.save();
+
+  await refreshTableOccupancy(order.tableNumber);
+
+  const sanitized = sanitizeOrderForResponse(order);
+  emitRealtimeEvent('order:updated', { order: sanitized });
+  emitRealtimeEvent('table:updated', { tableNumber: order.tableNumber });
+
+  return sendSuccess(res, sanitized, `Order ${sanitized.orderCode} has been cancelled.`);
 });

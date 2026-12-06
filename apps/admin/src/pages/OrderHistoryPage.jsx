@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { History, Search } from 'lucide-react';
+import { normalizeOrderStatus, ORDER_STATUS } from '../../../../shared/constants/orderStatus.js';
 import { formatCurrency, formatOrderDateTime, formatTableLabel } from '../../../../shared/utils/formatters.js';
 import EmptyState from '../components/EmptyState';
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadges';
@@ -11,15 +12,22 @@ export default function OrderHistoryPage() {
 
   const archived = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (!['SERVED', 'CANCELLED'].includes(o.orderStatus)) return false;
-      return (
-        !q ||
-        o.orderCode.toLowerCase().includes(q) ||
-        formatTableLabel(o.tableNumber).toLowerCase().includes(q) ||
-        o.items.some((i) => i.productName.toLowerCase().includes(q))
-      );
-    });
+    return orders
+      .map((o) => ({
+        ...o,
+        orderStatus: normalizeOrderStatus(o.orderStatus, o.paymentStatus),
+      }))
+      .filter((o) => {
+        if (![ORDER_STATUS.SERVED, ORDER_STATUS.CANCELLED].includes(o.orderStatus)) {
+          return false;
+        }
+        return (
+          !q ||
+          o.orderCode.toLowerCase().includes(q) ||
+          formatTableLabel(o.tableNumber).toLowerCase().includes(q) ||
+          o.items.some((i) => i.productName.toLowerCase().includes(q))
+        );
+      });
   }, [orders, search]);
 
   return (

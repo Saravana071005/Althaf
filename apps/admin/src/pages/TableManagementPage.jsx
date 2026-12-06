@@ -207,7 +207,7 @@ export default function TableManagementPage() {
                             </span>
                           </div>
                           <div style={{ display: 'flex', gap: 6 }}>
-                            <OrderStatusBadge status={ord.orderStatus} />
+                            <OrderStatusBadge status={ord.orderStatus} paymentStatus={ord.paymentStatus} />
                             <PaymentStatusBadge status={ord.paymentStatus} />
                           </div>
                         </div>

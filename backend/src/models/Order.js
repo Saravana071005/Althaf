@@ -79,7 +79,7 @@ const orderSchema = new mongoose.Schema(
     orderStatus: {
       type: String,
       enum: ORDER_STATUS_LIST,
-      default: ORDER_STATUS.NEW,
+      default: ORDER_STATUS.PENDING,
     },
     customerNote: {
       type: String,
@@ -90,6 +90,20 @@ const orderSchema = new mongoose.Schema(
     paidAt: {
       type: Date,
       default: null,
+    },
+    cancellationTokenHash: {
+      type: String,
+      default: '',
+      select: false,
+    },
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
+    cancelledBy: {
+      type: String,
+      enum: ['', 'CUSTOMER', 'ADMIN'],
+      default: '',
     },
   },
   { timestamps: true }
