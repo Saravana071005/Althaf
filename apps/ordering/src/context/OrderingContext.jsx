@@ -5,30 +5,52 @@ import { apiRequest, createRealtimeSocket } from '../api/client';
 
 const OrderingContext = createContext(null);
 
-const CARTS_KEY = 'altaf_ordering_carts_v2';
-const ACTIVE_TABLE_KEY = 'altaf_ordering_active_table_v2';
-const LAST_ORDER_KEY = 'altaf_ordering_last_order_v2';
+const SESSION_CART_KEY = 'altaf_ordering_session_cart_v3';
+const SESSION_LOCKED_TABLE_KEY = 'altaf_ordering_locked_table_v3';
+const SESSION_LAST_ORDERED_TABLE_KEY = 'altaf_ordering_last_table_v3';
+const SESSION_LAST_ORDER_CODE_KEY = 'altaf_ordering_last_code_v3';
 
-function readJson(key, fallback) {
+function readSession(key, fallback) {
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = window.sessionStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
   }
 }
 
+function writeSession(key, value) {
+  try {
+    if (value === null || value === undefined || value === '') {
+      window.sessionStorage.removeItem(key);
+    } else {
+      window.sessionStorage.setItem(key, JSON.stringify(value));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function isValidTableNumber(val) {
+  const n = Number(val);
+  return Number.isInteger(n) && n >= 1 && n <= TABLE_COUNT;
+}
+
 export function OrderingProvider({ children }) {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [tables, setTables] = useState([]);
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState('');
 
-  const [cartsByTable, setCartsByTable] = useState(() => readJson(CARTS_KEY, {}));
-  const [activeTable, setActiveTable] = useState(() => readJson(ACTIVE_TABLE_KEY, null));
-  const [lastOrderCode, setLastOrderCode] = useState(() => readJson(LAST_ORDER_KEY, ''));
+  const [cartsByTable, setCartsByTable] = useState(() => readSession(SESSION_CART_KEY, {}));
+  const [activeTable, setActiveTable] = useState(() => {
+    const locked = readSession(SESSION_LOCKED_TABLE_KEY, null);
+    return isValidTableNumber(locked) ? Number(locked) : null;
+  });
+  const [lastOrderCode, setLastOrderCode] = useState(() =>
+    readSession(SESSION_LAST_ORDER_CODE_KEY, '')
+  );
   const [toasts, setToasts] = useState([]);
 
   const dismissToast = useCallback((id) => {
@@ -44,29 +66,23 @@ export function OrderingProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    try { window.localStorage.setItem(CARTS_KEY, JSON.stringify(cartsByTable)); } catch {}
+    writeSession(SESSION_CART_KEY, cartsByTable);
   }, [cartsByTable]);
 
   useEffect(() => {
-    try { window.localStorage.setItem(ACTIVE_TABLE_KEY, JSON.stringify(activeTable)); } catch {}
-  }, [activeTable]);
-
-  useEffect(() => {
-    try { window.localStorage.setItem(LAST_ORDER_KEY, JSON.stringify(lastOrderCode)); } catch {}
+    writeSession(SESSION_LAST_ORDER_CODE_KEY, lastOrderCode);
   }, [lastOrderCode]);
 
   const loadSharedMenuData = useCallback(async () => {
     try {
       setApiError('');
-      const [prods, cats, tbls, sett] = await Promise.all([
+      const [prods, cats, sett] = await Promise.all([
         apiRequest('/api/products'),
         apiRequest('/api/categories'),
-        apiRequest('/api/tables'),
         apiRequest('/api/settings'),
       ]);
       setProducts(prods);
       setCategories(cats);
-      setTables(tbls);
       setSettings(sett);
     } catch (err) {
       setApiError(err.message || 'Unable to connect to Altaf Food Court backend API.');
@@ -80,7 +96,6 @@ export function OrderingProvider({ children }) {
     const socket = createRealtimeSocket();
     socket.on('menu:updated', () => apiRequest('/api/products').then(setProducts).catch(() => {}));
     socket.on('categories:updated', () => apiRequest('/api/categories').then(setCategories).catch(() => {}));
-    socket.on('table:updated', () => apiRequest('/api/tables').then(setTables).catch(() => {}));
     socket.on('settings:updated', () => apiRequest('/api/settings').then(setSettings).catch(() => {}));
     const pollTimer = window.setInterval(() => {
       apiRequest('/api/products').then(setProducts).catch(() => {});
@@ -91,11 +106,43 @@ export function OrderingProvider({ children }) {
     };
   }, [loadSharedMenuData]);
 
-  const lockTableFromQr = useCallback((tableNum) => {
-    const parsed = Number(tableNum);
-    if (!Number.isInteger(parsed) || parsed < 1 || parsed > TABLE_COUNT) return false;
-    setActiveTable(parsed);
-    return true;
+  /**
+   * Resolves and locks the table identifier from a scanned QR URL without exposing it in UI.
+   * Once locked during an active dine-in session, editing ?table= in the URL cannot change it.
+   */
+  const lockTableFromQr = useCallback((rawTableParam) => {
+    const existingLocked = readSession(SESSION_LOCKED_TABLE_KEY, null);
+    const parsedIncoming = Number(rawTableParam);
+
+    if (isValidTableNumber(existingLocked)) {
+      const lockedNum = Number(existingLocked);
+      setActiveTable(lockedNum);
+      return {
+        table: lockedNum,
+        tamperedAttempt:
+          rawTableParam !== null &&
+          rawTableParam !== '' &&
+          isValidTableNumber(parsedIncoming) &&
+          parsedIncoming !== lockedNum,
+      };
+    }
+
+    if (rawTableParam !== null && rawTableParam !== '' && isValidTableNumber(parsedIncoming)) {
+      writeSession(SESSION_LOCKED_TABLE_KEY, parsedIncoming);
+      setActiveTable(parsedIncoming);
+      return { table: parsedIncoming, tamperedAttempt: false };
+    }
+
+    const lastCompleted = readSession(SESSION_LAST_ORDERED_TABLE_KEY, null);
+    if (!rawTableParam && isValidTableNumber(lastCompleted)) {
+      const resumeNum = Number(lastCompleted);
+      writeSession(SESSION_LOCKED_TABLE_KEY, resumeNum);
+      setActiveTable(resumeNum);
+      return { table: resumeNum, tamperedAttempt: false };
+    }
+
+    setActiveTable(null);
+    return { table: null, tamperedAttempt: false };
   }, []);
 
   const getCartForTable = useCallback(
@@ -104,7 +151,9 @@ export function OrderingProvider({ children }) {
       const entries = cartsByTable[key] || [];
       return entries
         .map((entry) => {
-          const live = products.find((p) => p._id === entry.productMongoId || p.productId === entry.productId);
+          const live = products.find(
+            (p) => p._id === entry.productMongoId || p.productId === entry.productId
+          );
           if (!live) return null;
           const isUnavailable = live.availability === AVAILABILITY.UNAVAILABLE;
           return {
@@ -128,7 +177,7 @@ export function OrderingProvider({ children }) {
 
   const addToCart = useCallback(
     (tableNumber, product) => {
-      if (!tableNumber) return false;
+      if (!isValidTableNumber(tableNumber)) return false;
       if (product.availability === AVAILABILITY.UNAVAILABLE) {
         showToast(`${product.productName} is currently unavailable.`, 'warning');
         return false;
@@ -151,12 +200,14 @@ export function OrderingProvider({ children }) {
   );
 
   const updateCartQuantity = useCallback((tableNumber, productMongoId, delta) => {
-    if (!tableNumber) return;
+    if (!isValidTableNumber(tableNumber)) return;
     const key = String(tableNumber);
     setCartsByTable((prev) => {
       const current = prev[key] || [];
       const updated = current
-        .map((i) => (i.productMongoId === productMongoId ? { ...i, quantity: i.quantity + delta } : i))
+        .map((i) =>
+          i.productMongoId === productMongoId ? { ...i, quantity: i.quantity + delta } : i
+        )
         .filter((i) => i.quantity > 0);
       return { ...prev, [key]: updated };
     });
@@ -164,7 +215,7 @@ export function OrderingProvider({ children }) {
 
   const removeFromCart = useCallback(
     (tableNumber, productMongoId) => {
-      if (!tableNumber) return;
+      if (!isValidTableNumber(tableNumber)) return;
       const key = String(tableNumber);
       setCartsByTable((prev) => ({
         ...prev,
@@ -187,6 +238,9 @@ export function OrderingProvider({ children }) {
 
   const placeOrder = useCallback(
     async ({ tableNumber, paymentMethod, customerNote = '' }) => {
+      if (!isValidTableNumber(tableNumber)) {
+        throw new Error('Invalid dining session. Please scan your table QR code again.');
+      }
       const cart = getCartForTable(tableNumber);
       if (cart.length === 0) throw new Error('Your cart is empty.');
 
@@ -202,6 +256,9 @@ export function OrderingProvider({ children }) {
 
       clearCart(tableNumber);
       setLastOrderCode(order.orderCode);
+      // Remember completed table for "Order More" while releasing the active lock so a fresh QR scan can start a new session
+      writeSession(SESSION_LAST_ORDERED_TABLE_KEY, Number(tableNumber));
+      writeSession(SESSION_LOCKED_TABLE_KEY, null);
       loadSharedMenuData();
       return order;
     },
@@ -212,7 +269,6 @@ export function OrderingProvider({ children }) {
     () => ({
       products,
       categories,
-      tables,
       settings,
       loading,
       apiError,
@@ -232,7 +288,6 @@ export function OrderingProvider({ children }) {
     [
       products,
       categories,
-      tables,
       settings,
       loading,
       apiError,

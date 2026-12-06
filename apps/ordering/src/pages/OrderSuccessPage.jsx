@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, Banknote, QrCode, ArrowRight, XCircle } from 'lucide-react';
 import { ORDER_PROGRESS_STEPS } from '../../../../shared/constants/orderStatus.js';
 import { PAYMENT_METHODS, PAYMENT_STATUS } from '../../../../shared/constants/payment.js';
-import { formatCurrency, formatOrderDateTime, formatTableLabel, resolveImageUrl } from '../../../../shared/utils/formatters.js';
+import { formatCurrency, formatOrderDateTime, resolveImageUrl } from '../../../../shared/utils/formatters.js';
 import { API_BASE_URL, apiRequest, createRealtimeSocket } from '../api/client';
 import BrandLogo from '../components/BrandLogo';
 import CustomerLayout from '../components/CustomerLayout';
@@ -13,7 +13,7 @@ import { useOrdering } from '../context/OrderingContext';
 export default function OrderSuccessPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
-  const { lastOrderCode, activeTable, settings } = useOrdering();
+  const { lastOrderCode, settings } = useOrdering();
 
   const targetCode = searchParams.get('orderId') || location.state?.order?.orderCode || lastOrderCode;
   const [order, setOrder] = useState(location.state?.order || null);
@@ -56,7 +56,7 @@ export default function OrderSuccessPage() {
 
   if (loading) {
     return (
-      <CustomerLayout tableNumber={activeTable} showCartLink={false}>
+      <CustomerLayout hasValidSession={false} showCartLink={false}>
         <div className="container" style={{ padding: '3rem 1rem', textAlign: 'center' }}>
           <div className="card" style={{ padding: '2rem', maxWidth: 480, margin: '0 auto' }}>Loading order confirmation...</div>
         </div>
@@ -66,11 +66,11 @@ export default function OrderSuccessPage() {
 
   if (!order) {
     return (
-      <CustomerLayout tableNumber={activeTable} showCartLink={false}>
+      <CustomerLayout hasValidSession={false} showCartLink={false}>
         <div className="container" style={{ padding: '3rem 1rem' }}>
           <div className="empty-state">
             <h2 className="empty-state__title">Order Not Found</h2>
-            <Link to={activeTable ? `/order?table=${activeTable}` : '/'} className="btn btn-primary">Back to Menu</Link>
+            <Link to="/" className="btn btn-primary">Back to Home</Link>
           </div>
         </div>
       </CustomerLayout>
@@ -80,7 +80,7 @@ export default function OrderSuccessPage() {
   const currentIdx = ORDER_PROGRESS_STEPS.indexOf(order.orderStatus);
 
   return (
-    <CustomerLayout tableNumber={order.tableNumber} showCartLink={false}>
+    <CustomerLayout hasValidSession={true} showCartLink={false}>
       <div className="container" style={{ padding: '1.5rem 1rem 3.5rem' }}>
         <div className="card" style={{ maxWidth: 720, margin: '0 auto', padding: '1.7rem' }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '0.6rem' }}>
@@ -104,13 +104,13 @@ export default function OrderSuccessPage() {
               {order.orderStatus === 'CANCELLED' ? 'Order Cancelled' : 'Order Confirmed'}
             </h1>
             <p style={{ margin: 0, color: 'var(--color-muted)' }}>
-              Sent straight to the shared Kitchen Dashboard for {formatTableLabel(order.tableNumber)}.
+              Your dine-in order has been sent straight to our kitchen.
             </p>
           </div>
 
           <div className="order-code-spotlight">
             <div style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'rgba(245,235,217,0.82)' }}>
-              Order Code • {formatTableLabel(order.tableNumber)}
+              Order Code • Dine-In
             </div>
             <div className="order-code-spotlight__code">{order.orderCode}</div>
             <div style={{ fontSize: '0.92rem' }}>
@@ -178,10 +178,9 @@ export default function OrderSuccessPage() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
-            <Link to={`/order?table=${order.tableNumber}&view=menu`} className="btn btn-primary">
-              Order More for {formatTableLabel(order.tableNumber)} <ArrowRight size={15} />
+            <Link to="/order" state={{ skipWelcome: true }} className="btn btn-primary">
+              Order More Items <ArrowRight size={15} />
             </Link>
-            <Link to="/" className="btn btn-outline">Table Hub</Link>
           </div>
         </div>
       </div>

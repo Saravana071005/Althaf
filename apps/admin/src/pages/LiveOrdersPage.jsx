@@ -25,6 +25,7 @@ const STATUS_FILTERS = [
 export default function LiveOrdersPage() {
   const { orders, updateOrderStatus, markOrderPaid, showToast } = useAdmin();
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [tableFilter, setTableFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [cancellingOrder, setCancellingOrder] = useState(null);
 
@@ -32,14 +33,15 @@ export default function LiveOrdersPage() {
     const q = searchQuery.trim().toLowerCase();
     return orders.filter((order) => {
       const matchStatus = statusFilter === 'ALL' || order.orderStatus === statusFilter;
+      const matchTable = tableFilter === 'ALL' || order.tableNumber === Number(tableFilter);
       const matchQ =
         !q ||
         order.orderCode.toLowerCase().includes(q) ||
         formatTableLabel(order.tableNumber).toLowerCase().includes(q) ||
         order.items.some((i) => i.productName.toLowerCase().includes(q));
-      return matchStatus && matchQ;
+      return matchStatus && matchTable && matchQ;
     });
-  }, [orders, statusFilter, searchQuery]);
+  }, [orders, statusFilter, tableFilter, searchQuery]);
 
   return (
     <div>
@@ -55,6 +57,20 @@ export default function LiveOrdersPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
+          <select
+            className="select-field"
+            style={{ width: 'auto', minWidth: 145 }}
+            value={tableFilter}
+            onChange={(e) => setTableFilter(e.target.value)}
+            aria-label="Filter by table"
+          >
+            <option value="ALL">All Tables</option>
+            {[1, 2, 3, 4, 5, 6].map((num) => (
+              <option key={num} value={String(num)}>
+                {formatTableLabel(num)}
+              </option>
+            ))}
+          </select>
           <span style={{ fontSize: '0.84rem', color: 'var(--color-muted)', fontWeight: 600 }}>
             {filteredOrders.length} orders
           </span>

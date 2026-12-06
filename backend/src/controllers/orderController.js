@@ -41,6 +41,11 @@ export const createOrder = asyncHandler(async (req, res) => {
     return sendError(res, `Valid dine-in tableNumber (1 to ${TABLE_COUNT}) is required.`, 400);
   }
 
+  const tableExists = await Table.exists({ tableNumber: parsedTable });
+  if (!tableExists) {
+    return sendError(res, 'Scanned dining table record was not found.', 400);
+  }
+
   if (![PAYMENT_METHODS.CASH, PAYMENT_METHODS.UPI].includes(paymentMethod)) {
     return sendError(res, 'Only CASH or UPI dine-in payment methods are supported.', 400);
   }

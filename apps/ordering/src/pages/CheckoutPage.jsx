@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Banknote, QrCode, Lock, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Banknote, QrCode, Utensils, CheckCircle2, AlertCircle } from 'lucide-react';
 import { PAYMENT_METHODS } from '../../../../shared/constants/payment.js';
-import { formatCurrency, formatTableLabel, resolveImageUrl } from '../../../../shared/utils/formatters.js';
+import { formatCurrency, resolveImageUrl } from '../../../../shared/utils/formatters.js';
 import { API_BASE_URL } from '../api/client';
 import CustomerLayout from '../components/CustomerLayout';
 import QrCodeDisplay from '../components/QrCodeDisplay';
@@ -32,13 +32,17 @@ export default function CheckoutPage() {
 
   if (!activeTable || cartItems.length === 0) {
     return (
-      <CustomerLayout tableNumber={activeTable} cartCount={0}>
+      <CustomerLayout hasValidSession={Boolean(activeTable)} cartCount={0}>
         <div className="container" style={{ padding: '3rem 1rem' }}>
           <div className="empty-state">
             <h2 className="empty-state__title">No items in cart</h2>
-            <Link to={activeTable ? `/order?table=${activeTable}&view=menu` : '/'} className="btn btn-primary">
-              Return to Menu
-            </Link>
+            {activeTable ? (
+              <Link to="/order" state={{ skipWelcome: true }} className="btn btn-primary">
+                Return to Menu
+              </Link>
+            ) : (
+              <p className="empty-state__desc">Please scan the QR code placed on your dining table.</p>
+            )}
           </div>
         </div>
       </CustomerLayout>
@@ -61,13 +65,13 @@ export default function CheckoutPage() {
   };
 
   return (
-    <CustomerLayout tableNumber={activeTable} cartCount={totalItems}>
+    <CustomerLayout hasValidSession={true} cartCount={totalItems}>
       <div className="container" style={{ padding: '1.5rem 1rem 3.5rem' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1.2rem' }}>
           <div>
             <h1 style={{ margin: 0, fontFamily: 'var(--font-display)', color: 'var(--color-burgundy-dark)' }}>Dine-In Checkout</h1>
             <p style={{ margin: '0.15rem 0 0', color: 'var(--color-muted)', fontSize: '0.9rem' }}>
-              Exclusively Dine-In for <strong>{formatTableLabel(activeTable)}</strong> (No delivery or takeaway)
+              Exclusively Dine-In Ordering (No delivery or takeaway)
             </p>
           </div>
           <Link to="/cart" className="btn btn-outline btn-sm"><ArrowLeft size={15} /> Back to Cart</Link>
@@ -77,7 +81,7 @@ export default function CheckoutPage() {
           <div className="card" style={{ padding: '1.3rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', color: 'var(--color-burgundy-dark)' }}>Payment Method</h2>
-              <span className="badge badge-burgundy"><Lock size={11} /> Dine-In Only</span>
+              <span className="badge badge-burgundy"><Utensils size={11} /> Dine-In Only</span>
             </div>
 
             {errorMsg ? (
@@ -149,14 +153,14 @@ export default function CheckoutPage() {
                 className="textarea-field"
                 value={customerNote}
                 onChange={(e) => setCustomerNote(e.target.value)}
-                placeholder="Spice preference or table instructions..."
+                placeholder="Spice preference or preparation instructions..."
               />
             </div>
           </div>
 
           <aside className="card" style={{ padding: '1.3rem' }}>
             <h2 style={{ margin: '0 0 1rem', fontFamily: 'var(--font-display)', color: 'var(--color-burgundy-dark)' }}>Order Summary</h2>
-            <div className="summary-line"><span>Table</span><strong>{formatTableLabel(activeTable)}</strong></div>
+            <div className="summary-line"><span>Service Mode</span><strong>Dine-In Only</strong></div>
             <div style={{ borderTop: '1px solid var(--color-border)', borderBottom: '1px solid var(--color-border)', padding: '0.6rem 0', margin: '0.4rem 0', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
               {cartItems.map((i) => (
                 <div key={i.productMongoId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem' }}>

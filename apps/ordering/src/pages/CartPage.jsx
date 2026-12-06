@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Trash2, AlertTriangle, Lock } from 'lucide-react';
-import { formatCurrency, formatTableLabel, resolveImageUrl } from '../../../../shared/utils/formatters.js';
+import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Trash2, AlertTriangle, Utensils } from 'lucide-react';
+import { formatCurrency, resolveImageUrl } from '../../../../shared/utils/formatters.js';
 import { API_BASE_URL } from '../api/client';
 import CustomerLayout from '../components/CustomerLayout';
 import { AvailabilityBadge } from '../components/ProductCard';
@@ -22,46 +22,45 @@ export default function CartPage() {
 
   if (!activeTable) {
     return (
-      <CustomerLayout tableNumber={null} showCartLink={false}>
+      <CustomerLayout hasValidSession={false} showCartLink={false}>
         <div className="container" style={{ padding: '3rem 1rem' }}>
           <div className="empty-state">
-            <h2 className="empty-state__title">No Table Selected</h2>
-            <p className="empty-state__desc">Please scan a dining table QR code first.</p>
-            <Link to="/" className="btn btn-primary">Select Table QR</Link>
+            <h2 className="empty-state__title">No Active Dining Session</h2>
+            <p className="empty-state__desc">Please scan the QR code at your dining table first.</p>
           </div>
         </div>
       </CustomerLayout>
     );
   }
 
-  const menuLink = `/order?table=${activeTable}&view=menu`;
-
   return (
-    <CustomerLayout tableNumber={activeTable} cartCount={totalItems} showCartLink={false}>
+    <CustomerLayout hasValidSession={true} cartCount={totalItems} showCartLink={false}>
       <div className="container" style={{ padding: '1.5rem 1rem 3.5rem' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1.2rem' }}>
           <div>
             <h1 style={{ margin: 0, fontFamily: 'var(--font-display)', color: 'var(--color-burgundy-dark)' }}>Your Dine-In Cart</h1>
             <p style={{ margin: '0.2rem 0 0', color: 'var(--color-muted)', fontSize: '0.9rem' }}>
-              Locked to <strong>{formatTableLabel(activeTable)}</strong>
+              Review your dishes before proceeding to checkout
             </p>
           </div>
-          <Link to={menuLink} className="btn btn-outline btn-sm"><ArrowLeft size={15} /> Add More Items</Link>
+          <Link to="/order" state={{ skipWelcome: true }} className="btn btn-outline btn-sm">
+            <ArrowLeft size={15} /> Add More Items
+          </Link>
         </div>
 
         {cartItems.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state__icon"><ShoppingBag size={26} /></div>
-            <h3 className="empty-state__title">Your table cart is empty</h3>
+            <h3 className="empty-state__title">Your cart is empty</h3>
             <p className="empty-state__desc">Browse our dine-in menu to add freshly prepared dishes.</p>
-            <Link to={menuLink} className="btn btn-primary">Browse Menu</Link>
+            <Link to="/order" state={{ skipWelcome: true }} className="btn btn-primary">Browse Menu</Link>
           </div>
         ) : (
           <div className="two-col-layout">
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               {hasUnavailable ? (
                 <div className="card" style={{ padding: '0.9rem 1rem', background: 'var(--status-unavailable-bg)', color: 'var(--status-unavailable-text)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <AlertTriangle size={18} /> An item in your cart became UNAVAILABLE in Admin. Remove it to proceed.
+                  <AlertTriangle size={18} /> An item in your cart became UNAVAILABLE. Please remove it to proceed.
                 </div>
               ) : null}
 
@@ -77,12 +76,12 @@ export default function CartPage() {
                   </div>
                   <div className="cart-row__actions">
                     <div className="qty-stepper">
-                      <button type="button" className="qty-stepper__btn" onClick={() => updateCartQuantity(activeTable, item.productMongoId, -1)}><Minus size={14} /></button>
+                      <button type="button" className="qty-stepper__btn" onClick={() => updateCartQuantity(activeTable, item.productMongoId, -1)} aria-label="Decrease quantity"><Minus size={14} /></button>
                       <span className="qty-stepper__val">{item.quantity}</span>
-                      <button type="button" className="qty-stepper__btn" disabled={item.isUnavailable} onClick={() => updateCartQuantity(activeTable, item.productMongoId, 1)}><Plus size={14} /></button>
+                      <button type="button" className="qty-stepper__btn" disabled={item.isUnavailable} onClick={() => updateCartQuantity(activeTable, item.productMongoId, 1)} aria-label="Increase quantity"><Plus size={14} /></button>
                     </div>
                     <strong style={{ minWidth: 70, textAlign: 'right' }}>{formatCurrency(item.subtotal)}</strong>
-                    <button type="button" className="btn btn-ghost btn-sm" style={{ color: '#b91c1c' }} onClick={() => removeFromCart(activeTable, item.productMongoId)}>
+                    <button type="button" className="btn btn-ghost btn-sm" style={{ color: '#b91c1c' }} onClick={() => removeFromCart(activeTable, item.productMongoId)} aria-label="Remove item">
                       <Trash2 size={16} />
                     </button>
                   </div>
@@ -94,7 +93,7 @@ export default function CartPage() {
               <h2 style={{ margin: '0 0 1rem', fontFamily: 'var(--font-display)', color: 'var(--color-burgundy-dark)' }}>Order Summary</h2>
               <div className="summary-line">
                 <span>Service Mode</span>
-                <span className="badge badge-burgundy"><Lock size={11} /> Dine-In • {formatTableLabel(activeTable)}</span>
+                <span className="badge badge-burgundy"><Utensils size={11} /> Dine-In Only</span>
               </div>
               <div className="summary-line"><span>Items ({totalItems})</span><span>{formatCurrency(totalAmount)}</span></div>
               <div className="summary-line summary-line--total"><span>Total Payable</span><span>{formatCurrency(totalAmount)}</span></div>

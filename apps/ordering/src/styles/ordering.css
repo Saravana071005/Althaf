@@ -141,6 +141,138 @@
 .table-qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 1.1rem; }
 .welcome-screen { min-height: calc(100vh - 67px); display: flex; align-items: center; justify-content: center; padding: 2rem 1rem; background: radial-gradient(circle at top, #fff9ee 0%, var(--color-ivory) 65%); }
 .welcome-card { width: 100%; max-width: 520px; background: var(--color-surface); border: 1px solid var(--color-border-strong); border-top: 5px solid var(--color-burgundy); border-radius: var(--radius-xl); padding: 2.2rem 1.7rem; box-shadow: var(--shadow-lg); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.95rem; }
+
+.welcome-card--loader {
+  background: linear-gradient(180deg, #fffdf9 0%, #f9f1e2 100%);
+  border-color: rgba(198, 151, 73, 0.55);
+  gap: 1.15rem;
+}
+
+.welcome-loader__heading {
+  margin: 0.25rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 4vw, 2.05rem);
+  color: var(--color-burgundy-dark);
+  line-height: 1.2;
+}
+
+.culinary-loader {
+  position: relative;
+  width: 190px;
+  height: 138px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.culinary-loader__svg {
+  width: 180px;
+  height: 120px;
+  overflow: visible;
+}
+
+.culinary-loader__steam {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90px;
+  height: 44px;
+  pointer-events: none;
+}
+
+.steam-wisp {
+  position: absolute;
+  bottom: 0;
+  width: 12px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid transparent;
+  border-left-color: rgba(198, 151, 73, 0.75);
+  border-right-color: rgba(110, 20, 35, 0.25);
+  animation: steamRise 1.6s ease-in-out infinite;
+}
+
+.steam-wisp--1 { left: 16px; animation-delay: 0s; }
+.steam-wisp--2 { left: 40px; height: 32px; animation-delay: 0.45s; }
+.steam-wisp--3 { left: 64px; animation-delay: 0.9s; }
+
+.pot-bob {
+  animation: simmerPot 1.4s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.pot-lid {
+  animation: lidRattle 1.2s ease-in-out infinite;
+  transform-origin: 90px 44px;
+}
+
+.flame-glow {
+  animation: pulseGlow 1.1s ease-in-out infinite alternate;
+}
+
+.flame-flicker {
+  animation: flickerFlame 0.7s ease-in-out infinite alternate;
+}
+
+.welcome-loader__status {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.02rem;
+  letter-spacing: 0.03em;
+  color: var(--color-burgundy);
+}
+
+.welcome-loader__bar {
+  width: 100%;
+  max-width: 260px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-cream);
+  border: 1px solid rgba(198, 151, 73, 0.45);
+  overflow: hidden;
+}
+
+.welcome-loader__bar-fill {
+  height: 100%;
+  width: 55%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-burgundy), var(--color-gold), var(--color-burgundy));
+  animation: shimmerSlide 1.2s ease-in-out infinite;
+}
+
+@keyframes steamRise {
+  0% { opacity: 0; transform: translateY(8px) scale(0.85) rotate(-6deg); }
+  50% { opacity: 0.9; transform: translateY(-8px) scale(1.05) rotate(6deg); }
+  100% { opacity: 0; transform: translateY(-24px) scale(1.15) rotate(-4deg); }
+}
+
+@keyframes simmerPot {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes lidRattle {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  35% { transform: rotate(-1.8deg) translateY(-1.5px); }
+  70% { transform: rotate(1.8deg) translateY(-1px); }
+}
+
+@keyframes pulseGlow {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+@keyframes flickerFlame {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+@keyframes shimmerSlide {
+  0% { transform: translateX(-85%); }
+  100% { transform: translateX(185%); }
+}
 .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.15rem; }
 .two-col-layout { display: grid; gap: 1.5rem; align-items: start; }
 @media (min-width: 900px) { .two-col-layout { grid-template-columns: 1.45fr 1fr; } }
