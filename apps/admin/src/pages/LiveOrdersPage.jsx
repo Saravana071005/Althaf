@@ -22,10 +22,9 @@ import { useAdmin } from '../context/AdminContext';
 
 const STATUS_FILTERS = [
   { key: 'ALL', label: 'All Orders' },
-  { key: ORDER_STATUS.PENDING, label: 'Payment Pending' },
+  { key: ORDER_STATUS.PENDING, label: 'Not Paid' },
   { key: ORDER_STATUS.ACCEPTED, label: 'Accepted' },
   { key: ORDER_STATUS.SERVED, label: 'Served' },
-  { key: ORDER_STATUS.CANCELLED, label: 'Cancelled' },
 ];
 
 export default function LiveOrdersPage() {
@@ -199,14 +198,16 @@ export default function LiveOrdersPage() {
                   <strong style={{ fontSize: '1.1rem', color: 'var(--color-burgundy-dark)' }}>{formatCurrency(order.totalAmount)}</strong>
                   <div style={{ display: 'flex', gap: '0.4rem' }}>
                     <span className="badge badge-gold">{order.paymentMethod}</span>
-                    <PaymentStatusBadge status={order.paymentStatus} />
+                    {!isPendingPayment ? (
+                      <PaymentStatusBadge status={order.paymentStatus} />
+                    ) : null}
                   </div>
                 </div>
 
                 <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '0.7rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                   {isPendingPayment ? (
                     <>
-                      <span style={{ fontSize: '0.78rem', color: '#92400e', fontWeight: 600 }}>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--status-unavailable-text)', fontWeight: 600 }}>
                         Verify {order.paymentMethod} payment to accept
                       </span>
                       <div style={{ display: 'flex', gap: '0.4rem', marginLeft: 'auto' }}>
@@ -232,7 +233,7 @@ export default function LiveOrdersPage() {
                   ) : isAcceptedPaid ? (
                     <>
                       <span style={{ fontSize: '0.78rem', color: 'var(--status-available-text)', fontWeight: 600 }}>
-                        Payment verified • Ready to serve
+                        ACCEPTED • Ready to serve
                       </span>
                       <div style={{ display: 'flex', gap: '0.4rem', marginLeft: 'auto' }}>
                         <button
@@ -257,7 +258,7 @@ export default function LiveOrdersPage() {
                   ) : isServed ? (
                     <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span className="badge badge-available">
-                        <CheckCheck size={14} /> Completed • Served
+                        <CheckCheck size={14} /> Completed • SERVED
                       </span>
                       <span style={{ fontSize: '0.76rem', color: 'var(--color-muted)' }}>
                         Payment: {order.paymentStatus}
@@ -266,7 +267,7 @@ export default function LiveOrdersPage() {
                   ) : (
                     <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span className="badge badge-unavailable">
-                        <XCircle size={14} /> Cancelled
+                        <XCircle size={14} /> CANCELLED
                       </span>
                       {isPaid ? (
                         <span style={{ fontSize: '0.76rem', color: 'var(--status-unavailable-text)', fontWeight: 600 }}>

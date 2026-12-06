@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChefHat, Utensils, CheckCheck, Clock, ShieldAlert } from 'lucide-react';
+import { ChefHat, Utensils, CheckCheck, ShieldAlert } from 'lucide-react';
 import { normalizeOrderStatus, ORDER_STATUS } from '../../../../shared/constants/orderStatus.js';
 import { PAYMENT_STATUS } from '../../../../shared/constants/payment.js';
 import {
@@ -28,7 +28,7 @@ export default function KitchenDashboardPage() {
   const acceptedCount = normalizedOrders.filter(
     (o) => o.orderStatus === ORDER_STATUS.ACCEPTED && o.paymentStatus === PAYMENT_STATUS.PAID
   ).length;
-  const pendingCount = normalizedOrders.filter(
+  const notPaidCount = normalizedOrders.filter(
     (o) => o.orderStatus === ORDER_STATUS.PENDING
   ).length;
   const servedCount = normalizedOrders.filter(
@@ -96,21 +96,21 @@ export default function KitchenDashboardPage() {
             className={`filter-pill ${queueView === 'all' ? 'filter-pill--active' : ''}`}
             onClick={() => setQueueView('all')}
           >
-            All Kitchen Orders ({acceptedCount + pendingCount + servedCount})
+            All Kitchen Orders ({acceptedCount + notPaidCount + servedCount})
           </button>
           <button
             type="button"
             className={`filter-pill ${queueView === 'accepted' ? 'filter-pill--active' : ''}`}
             onClick={() => setQueueView('accepted')}
           >
-            Accepted to Serve ({acceptedCount})
+            Accepted ({acceptedCount})
           </button>
           <button
             type="button"
             className={`filter-pill ${queueView === 'pending' ? 'filter-pill--active' : ''}`}
             onClick={() => setQueueView('pending')}
           >
-            Payment Pending ({pendingCount})
+            Not Paid ({notPaidCount})
           </button>
           <button
             type="button"
@@ -122,9 +122,9 @@ export default function KitchenDashboardPage() {
         </div>
 
         <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <span className="badge badge-gold">{acceptedCount} Accepted</span>
-          <span className="badge badge-limited">{pendingCount} Unpaid</span>
-          <span className="badge badge-available">{servedCount} Served</span>
+          <span className="badge badge-gold">{acceptedCount} ACCEPTED</span>
+          <span className="badge badge-unavailable">{notPaidCount} NOT PAID</span>
+          <span className="badge badge-available">{servedCount} SERVED</span>
         </div>
       </div>
 
@@ -224,7 +224,7 @@ export default function KitchenDashboardPage() {
                             fontSize: '0.84rem',
                           }}
                         >
-                          <CheckCheck size={16} /> Served • Completed
+                          <CheckCheck size={16} /> SERVED • Completed
                         </div>
                       ) : (
                         <div
@@ -235,14 +235,14 @@ export default function KitchenDashboardPage() {
                             gap: 6,
                             padding: '0.5rem 0.75rem',
                             borderRadius: 'var(--radius-sm)',
-                            background: 'var(--status-limited-bg)',
-                            color: 'var(--status-limited-text)',
+                            background: 'var(--status-unavailable-bg)',
+                            color: 'var(--status-unavailable-text)',
                             fontWeight: 600,
                             fontSize: '0.82rem',
                           }}
                         >
-                          {isPaid ? <Clock size={15} /> : <ShieldAlert size={15} />}
-                          Payment Pending — Verify Payment Before Serving
+                          <ShieldAlert size={15} />
+                          NOT PAID — Verify payment before serving
                         </div>
                       )}
                     </div>

@@ -39,21 +39,26 @@ export function OrderStatusBadge({ status, paymentStatus }) {
     ? normalizeOrderStatus(status, paymentStatus)
     : normalizeOrderStatus(status, status === ORDER_STATUS.ACCEPTED ? 'PAID' : 'PENDING');
 
-  const map = {
-    [ORDER_STATUS.PENDING]: { label: 'Payment Pending', cls: 'badge-limited' },
-    [ORDER_STATUS.ACCEPTED]: { label: 'Accepted', cls: 'badge-gold' },
-    [ORDER_STATUS.SERVED]: { label: 'Served', cls: 'badge-available' },
-    [ORDER_STATUS.CANCELLED]: { label: 'Cancelled', cls: 'badge-unavailable' },
-  };
-  const cfg = map[normalized] || { label: normalized, cls: 'badge-gold' };
-  return <span className={`badge ${cfg.cls}`}>{cfg.label}</span>;
+  if (normalized === ORDER_STATUS.PENDING) {
+    return <span className="badge badge-unavailable">NOT PAID</span>;
+  }
+  if (normalized === ORDER_STATUS.ACCEPTED) {
+    return <span className="badge badge-gold">ACCEPTED</span>;
+  }
+  if (normalized === ORDER_STATUS.SERVED) {
+    return <span className="badge badge-available">SERVED</span>;
+  }
+  if (normalized === ORDER_STATUS.CANCELLED) {
+    return <span className="badge badge-unavailable">CANCELLED</span>;
+  }
+  return null;
 }
 
 export function PaymentStatusBadge({ status }) {
   const isPaid = status === 'PAID';
   return (
-    <span className={`badge ${isPaid ? 'badge-available' : 'badge-limited'}`}>
-      {isPaid ? 'PAID' : 'PENDING'}
+    <span className={`badge ${isPaid ? 'badge-available' : 'badge-unavailable'}`}>
+      {isPaid ? 'PAID' : 'NOT PAID'}
     </span>
   );
 }

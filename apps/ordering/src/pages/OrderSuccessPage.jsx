@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
-  Clock,
   Banknote,
   QrCode,
   ArrowRight,
@@ -12,9 +11,7 @@ import {
 } from 'lucide-react';
 import {
   normalizeOrderStatus,
-  ORDER_PROGRESS_STEPS,
   ORDER_STATUS,
-  ORDER_STATUS_LABELS,
 } from '../../../../shared/constants/orderStatus.js';
 import { PAYMENT_METHODS, PAYMENT_STATUS } from '../../../../shared/constants/payment.js';
 import {
@@ -105,7 +102,7 @@ export default function OrderSuccessPage() {
           setOrder((prev) => pickFresherOrder(prev, data));
         }
       } catch {
-        // retain latest known snapshot cleanly if a transient poll fails
+        // silently retain latest known order snapshot if a transient poll fails
       } finally {
         pollInFlightRef.current = false;
         if (!signal?.aborted) {
@@ -147,7 +144,7 @@ export default function OrderSuccessPage() {
 
     socket.on('order:updated', handleOrderUpdated);
 
-    // Reliable HTTP polling fallback every 3.5 seconds when Socket.IO is unavailable (e.g. serverless)
+    // Silent background HTTP polling fallback every 3.5s for serverless environments
     const pollTimer = window.setInterval(() => {
       if (!active) return;
       fetchLatestOrder(abortController.signal);
@@ -203,7 +200,6 @@ export default function OrderSuccessPage() {
 
   const hasCancelToken = Boolean(getCancellationToken(order));
   const canSelfCancel = isPending && hasCancelToken;
-  const currentIdx = ORDER_PROGRESS_STEPS.indexOf(normalizedStatus);
 
   const handleConfirmCancellation = async () => {
     if (cancelling) return;
@@ -218,7 +214,6 @@ export default function OrderSuccessPage() {
       setCancelError(msg);
       showToast(msg, 'error');
       setCancelModalOpen(false);
-      // Sync immediately in case order was paid/accepted moments ago
       fetchLatestOrder();
     } finally {
       setCancelling(false);
@@ -238,36 +233,20 @@ export default function OrderSuccessPage() {
                 borderRadius: '50%',
                 background: isCancelled
                   ? 'var(--status-unavailable-bg)'
-                  : isPending
-                    ? 'var(--status-limited-bg)'
-                    : 'var(--status-available-bg)',
+                  : 'var(--status-available-bg)',
                 color: isCancelled
                   ? 'var(--status-unavailable-text)'
-                  : isPending
-                    ? 'var(--status-limited-text)'
-                    : 'var(--status-available-text)',
+                  : 'var(--status-available-text)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginTop: 4,
               }}
             >
-              {isCancelled ? (
-                <XCircle size={28} />
-              ) : isPending ? (
-                <Clock size={28} />
-              ) : (
-                <CheckCircle2 size={28} />
-              )}
+              {isCancelled ? <XCircle size={28} /> : <CheckCircle2 size={28} />}
             </div>
             <h1 style={{ margin: 0, fontFamily: 'var(--font-display)', color: 'var(--color-burgundy-dark)' }}>
-              {isCancelled
-                ? 'Order Cancelled'
-                : isServed
-                  ? 'Order Served'
-                  : isAccepted
-                    ? 'Order Confirmed'
-                    : 'Order Placed — Payment Pending'}
+              {isCancelled ? 'Order Cancelled' : isServed ? 'Order Served' : 'Order Confirmed'}
             </h1>
             <p style={{ margin: 0, color: 'var(--color-muted)' }}>
               {isCancelled
@@ -275,8 +254,8 @@ export default function OrderSuccessPage() {
                 : isServed
                   ? 'Your order has been served. Enjoy your meal!'
                   : isAccepted
-                    ? 'Payment verified! Your order is accepted and being prepared.'
-                    : 'Complete payment below or at the counter for restaurant staff to accept your order.'}
+                    ? 'Your order has been accepted by the kitchen.'
+                    : 'Your dine-in order has been recorded.'}
             </p>
           </div>
 
@@ -290,78 +269,21 @@ export default function OrderSuccessPage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', justifyContent: 'center', marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', justifyContent: 'center', marginBottom: '1.15rem' }}>
             <span className="badge badge-burgundy">
               {order.paymentMethod === PAYMENT_METHODS.CASH ? <Banknote size={13} /> : <QrCode size={13} />}
               {order.paymentMethod}
             </span>
-            <span className={`badge ${isPaid ? 'badge-available' : 'badge-limited'}`}>
-              Payment: {order.paymentStatus}
+            <span className={`badge ${isPaid ? 'badge-available' : 'badge-unavailable'}`}>
+              {isPaid ? 'PAID' : 'NOT PAID'}
             </span>
-            <span
-              className={`badge ${
-                isCancelled
-                  ? 'badge-unavailable'
-                  : isServed
-                    ? 'badge-available'
-                    : isAccepted
-                      ? 'badge-gold'
-                      : 'badge-limited'
-              }`}
-            >
-              Status: {ORDER_STATUS_LABELS[normalizedStatus] || normalizedStatus} ({normalizedStatus})
-            </span>
+            {isAccepted ? (
+              <span className="badge badge-gold">ACCEPTED</span>
+            ) : null}
+            {isServed ? (
+              <span className="badge badge-available">SERVED</span>
+            ) : null}
           </div>
-
-          {!isCancelled ? (
-            <div style={{ marginBottom: '1rem' }}>
-              {isPending ? (
-                <div style={{ textAlign: 'center', fontSize: '0.84rem', fontWeight: 600, color: 'var(--status-limited-text)', marginBottom: '0.5rem' }}>
-                  Awaiting payment verification to accept your order
-                </div>
-              ) : null}
-              <div className="order-stepper">
-                {ORDER_PROGRESS_STEPS.map((step, idx) => {
-                  const isStepCompleted = currentIdx > idx || (isServed && step === ORDER_STATUS.SERVED);
-                  const isStepCurrent = currentIdx === idx && !isServed;
-                  return (
-                    <div
-                      key={step}
-                      className={`order-step ${isStepCurrent ? 'order-step--current' : isStepCompleted ? 'order-step--done' : ''}`}
-                    >
-                      {ORDER_STATUS_LABELS[step] || step}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          {isPaid && !isCancelled ? (
-            <div
-              style={{
-                padding: '0.95rem 1rem',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--status-available-bg)',
-                border: '1px solid var(--status-available-border)',
-                color: 'var(--status-available-text)',
-                marginBottom: '1rem',
-                display: 'flex',
-                gap: '0.65rem',
-                alignItems: 'center',
-              }}
-            >
-              <CheckCircle2 size={20} style={{ flexShrink: 0 }} />
-              <div>
-                <strong>Payment Verified (PAID)</strong>
-                <div style={{ fontSize: '0.88rem' }}>
-                  {isServed
-                    ? 'Thank you for dining with Altaf Food Court.'
-                    : 'Your order is Accepted by the kitchen and will be served shortly.'}
-                </div>
-              </div>
-            </div>
-          ) : null}
 
           {isCancelled && isPaid ? (
             <div
@@ -381,20 +303,16 @@ export default function OrderSuccessPage() {
           ) : null}
 
           {order.paymentMethod === PAYMENT_METHODS.CASH && isPending ? (
-            <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--color-gold-soft)', border: '1px solid rgba(198,151,73,0.55)', color: '#543809', marginBottom: '1rem', display: 'flex', gap: '0.7rem' }}>
-              <Clock size={20} style={{ flexShrink: 0 }} />
-              <div>
-                <strong>Cash Payment Pending — Code {order.orderCode}</strong>
-                <div style={{ fontSize: '0.9rem' }}>
-                  Please visit the billing counter and provide your order code to complete cash payment. This page updates automatically once verified.
-                </div>
+            <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', background: 'var(--color-gold-soft)', border: '1px solid rgba(198,151,73,0.55)', color: '#543809', marginBottom: '1rem' }}>
+              <strong>Cash Payment — Code {order.orderCode}</strong>
+              <div style={{ fontSize: '0.9rem', marginTop: 2 }}>
+                Please visit the billing counter and share your order code to complete cash payment.
               </div>
             </div>
           ) : null}
 
           {order.paymentMethod === PAYMENT_METHODS.UPI && isPending ? (
             <div className="upi-preview-panel">
-              <span className="badge badge-limited">Payment Pending • Scan Restaurant UPI QR</span>
               {settings?.upiQrImageUrl ? (
                 <img
                   src={resolveImageUrl(settings.upiQrImageUrl, API_BASE_URL)}
@@ -405,9 +323,6 @@ export default function OrderSuccessPage() {
                 <QrCodeDisplay value={upiUri} size={164} />
               )}
               <strong>Scan &amp; pay {formatCurrency(order.totalAmount)}</strong>
-              <span style={{ fontSize: '0.82rem', color: 'var(--color-muted)' }}>
-                Waiting for staff payment verification. Updates automatically.
-              </span>
             </div>
           ) : null}
 
@@ -463,7 +378,7 @@ export default function OrderSuccessPage() {
               {canSelfCancel ? (
                 <>
                   <div style={{ fontSize: '0.86rem', color: 'var(--color-muted)' }}>
-                    Need to change your mind before payment is verified?
+                    Need to cancel before your payment is verified?
                   </div>
                   <button
                     type="button"

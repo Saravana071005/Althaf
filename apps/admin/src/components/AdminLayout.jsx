@@ -209,12 +209,12 @@ export default function AdminLayout() {
             {acceptedKitchenCount > 0 ? (
               <Link to="/kitchen" className="badge badge-gold" style={{ padding: '0.36rem 0.78rem' }}>
                 <Bell size={13} />
-                {acceptedKitchenCount} Accepted to Serve
+                {acceptedKitchenCount} ACCEPTED
               </Link>
             ) : pendingPaymentCount > 0 ? (
-              <Link to="/orders" className="badge badge-limited" style={{ padding: '0.36rem 0.78rem' }}>
+              <Link to="/orders" className="badge badge-unavailable" style={{ padding: '0.36rem 0.78rem' }}>
                 <Bell size={13} />
-                {pendingPaymentCount} Pending Payment
+                {pendingPaymentCount} NOT PAID
               </Link>
             ) : null}
 
