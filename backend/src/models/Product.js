@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { AVAILABILITY, AVAILABILITY_LIST } from '../../../shared/constants/availability.js';
+import { AVAILABILITY, AVAILABILITY_LIST } from '../constants/availability.js';
 
 const productSchema = new mongoose.Schema(
   {
@@ -58,4 +58,4 @@ const productSchema = new mongoose.Schema(
 
 productSchema.index({ productName: 'text', description: 'text' });
 
-export const Product = mongoose.model('Product', productSchema);
+export const Product = mongoose.models.Product || mongoose.model('Product', productSchema);

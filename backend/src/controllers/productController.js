@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { Product } from '../models/Product.js';
 import { Category } from '../models/Category.js';
-import { AVAILABILITY_LIST } from '../../../shared/constants/availability.js';
+import { AVAILABILITY_LIST } from '../constants/availability.js';
 import { deleteCloudinaryAsset, uploadImageBuffer } from '../services/cloudinaryService.js';
 import { emitRealtimeEvent } from '../services/socketService.js';
 import { asyncHandler, sendError, sendSuccess } from '../utils/apiResponse.js';

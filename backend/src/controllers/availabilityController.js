@@ -1,7 +1,7 @@
 import { Product } from '../models/Product.js';
 import { Category } from '../models/Category.js';
 import { Setting } from '../models/Setting.js';
-import { AVAILABILITY } from '../../../shared/constants/availability.js';
+import { AVAILABILITY } from '../constants/availability.js';
 import { asyncHandler, sendSuccess } from '../utils/apiResponse.js';
 
 export const getPublicAvailability = asyncHandler(async (req, res) => {

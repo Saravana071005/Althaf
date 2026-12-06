@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
-import { ORDER_STATUS, ORDER_STATUS_LIST } from '../../../shared/constants/orderStatus.js';
-import { PAYMENT_METHODS, PAYMENT_STATUS } from '../../../shared/constants/payment.js';
+import { ORDER_STATUS, ORDER_STATUS_LIST } from '../constants/orderStatus.js';
+import { PAYMENT_METHODS, PAYMENT_STATUS } from '../constants/payment.js';
 
 const orderItemSnapshotSchema = new mongoose.Schema(
   {
@@ -98,4 +98,4 @@ const orderSchema = new mongoose.Schema(
 orderSchema.index({ tableNumber: 1, createdAt: -1 });
 orderSchema.index({ orderStatus: 1, createdAt: -1 });
 
-export const Order = mongoose.model('Order', orderSchema);
+export const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);

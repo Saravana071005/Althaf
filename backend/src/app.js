@@ -33,8 +33,11 @@ export function createExpressApp() {
     cors({
       origin: (origin, callback) => {
         if (!origin) return callback(null, true);
-        if (env.allowedOrigins.includes(origin)) return callback(null, true);
-        return callback(new Error(`Origin ${origin} not permitted by CORS.`));
+        const normalized = origin.trim().replace(/\/+$/, '');
+        if (env.allowedOrigins.includes(normalized)) return callback(null, true);
+        const err = new Error(`Origin ${origin} not permitted by CORS.`);
+        err.statusCode = 403;
+        return callback(err);
       },
       credentials: true,
     })
@@ -70,3 +73,6 @@ export function createExpressApp() {
 
   return app;
 }
+
+const app = createExpressApp();
+export default app;

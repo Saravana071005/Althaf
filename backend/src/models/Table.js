@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import {
   TABLE_CAPACITY,
   TABLE_OCCUPANCY,
-} from '../../../shared/constants/tables.js';
+} from '../constants/tables.js';
 
 const tableSchema = new mongoose.Schema(
   {
@@ -30,4 +30,4 @@ const tableSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-export const Table = mongoose.model('Table', tableSchema);
+export const Table = mongoose.models.Table || mongoose.model('Table', tableSchema);

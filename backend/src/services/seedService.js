@@ -6,10 +6,10 @@ import { Table } from '../models/Table.js';
 import { Order } from '../models/Order.js';
 import { Setting } from '../models/Setting.js';
 import { env } from '../config/env.js';
-import { AVAILABILITY } from '../../../shared/constants/availability.js';
-import { ORDER_STATUS } from '../../../shared/constants/orderStatus.js';
-import { PAYMENT_METHODS, PAYMENT_STATUS } from '../../../shared/constants/payment.js';
-import { TABLE_CAPACITY, TABLE_COUNT, TABLE_OCCUPANCY } from '../../../shared/constants/tables.js';
+import { AVAILABILITY } from '../constants/availability.js';
+import { ORDER_STATUS } from '../constants/orderStatus.js';
+import { PAYMENT_METHODS, PAYMENT_STATUS } from '../constants/payment.js';
+import { TABLE_CAPACITY, TABLE_COUNT, TABLE_OCCUPANCY } from '../constants/tables.js';
 
 const INITIAL_CATEGORIES = [
   'Rice',

@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
 import { Table } from '../models/Table.js';
 import { Order } from '../models/Order.js';
-import { ORDER_STATUS } from '../../../shared/constants/orderStatus.js';
-import { PAYMENT_STATUS } from '../../../shared/constants/payment.js';
-import { TABLE_OCCUPANCY } from '../../../shared/constants/tables.js';
+import { ORDER_STATUS } from '../constants/orderStatus.js';
+import { PAYMENT_STATUS } from '../constants/payment.js';
+import { TABLE_OCCUPANCY } from '../constants/tables.js';
 import { emitRealtimeEvent } from '../services/socketService.js';
 import { asyncHandler, sendError, sendSuccess } from '../utils/apiResponse.js';
 

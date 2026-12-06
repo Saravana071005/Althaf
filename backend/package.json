@@ -4,6 +4,10 @@
   "description": "Shared Node.js + Express + MongoDB Atlas + Cloudinary + Socket.IO API for ALTAF FOOD COURT",
   "private": true,
   "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.x"
+  },
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",

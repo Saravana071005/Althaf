@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { BRAND } from '../../../shared/constants/brand.js';
+import { BRAND } from '../constants/brand.js';
 
 const settingSchema = new mongoose.Schema(
   {
@@ -57,4 +57,4 @@ const settingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-export const Setting = mongoose.model('Setting', settingSchema);
+export const Setting = mongoose.models.Setting || mongoose.model('Setting', settingSchema);

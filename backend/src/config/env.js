@@ -7,9 +7,13 @@ const parseOrigins = () => {
     process.env.CLIENT_ADMIN_URL,
     process.env.CLIENT_ORDERING_URL,
     process.env.CLIENT_AVAILABILITY_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : '',
   ]
     .filter(Boolean)
-    .flatMap((entry) => entry.split(',').map((s) => s.trim()))
+    .flatMap((entry) => entry.split(',').map((s) => s.trim().replace(/\/+$/, '')))
     .filter(Boolean);
 
   if (process.env.NODE_ENV !== 'production') {

@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { Order } from '../models/Order.js';
-import { ORDER_STATUS } from '../../../shared/constants/orderStatus.js';
-import { PAYMENT_METHODS, PAYMENT_STATUS } from '../../../shared/constants/payment.js';
+import { ORDER_STATUS } from '../constants/orderStatus.js';
+import { PAYMENT_METHODS, PAYMENT_STATUS } from '../constants/payment.js';
 import { emitRealtimeEvent } from '../services/socketService.js';
 import { refreshTableOccupancy } from './orderController.js';
 import { asyncHandler, sendError, sendSuccess } from '../utils/apiResponse.js';
