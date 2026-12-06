@@ -1,10 +1,9 @@
-import { cloudinary } from '../config/cloudinary.js';
-import { isCloudinaryConfigured } from '../config/env.js';
+import { cloudinary, ensureCloudinaryConfigured } from '../config/cloudinary.js';
 
 export async function uploadImageBuffer(buffer, folder = 'altaf-food-court/products') {
-  if (!isCloudinaryConfigured()) {
+  if (!ensureCloudinaryConfigured()) {
     const err = new Error(
-      'Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in backend/.env.'
+      'Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in backend environment variables.'
     );
     err.statusCode = 503;
     throw err;
@@ -33,7 +32,7 @@ export async function uploadImageBuffer(buffer, folder = 'altaf-food-court/produ
 }
 
 export async function deleteCloudinaryAsset(publicId) {
-  if (!publicId || !isCloudinaryConfigured()) return false;
+  if (!publicId || !ensureCloudinaryConfigured()) return false;
   try {
     await cloudinary.uploader.destroy(publicId);
     return true;

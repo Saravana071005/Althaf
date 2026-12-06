@@ -40,10 +40,12 @@ export default function OrderSuccessPage() {
         setOrder(payload.order);
       }
     });
+    const pollTimer = window.setInterval(fetchOrder, 10000);
 
     return () => {
       active = false;
       socket.disconnect();
+      window.clearInterval(pollTimer);
     };
   }, [targetCode]);
 

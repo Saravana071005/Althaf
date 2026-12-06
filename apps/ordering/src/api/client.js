@@ -31,5 +31,8 @@ export function createRealtimeSocket() {
   return io(API_BASE_URL, {
     transports: ['websocket', 'polling'],
     autoConnect: true,
+    reconnectionAttempts: 2,
+    reconnectionDelay: 2000,
+    timeout: 5000,
   });
 }

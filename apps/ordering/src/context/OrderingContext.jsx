@@ -82,7 +82,13 @@ export function OrderingProvider({ children }) {
     socket.on('categories:updated', () => apiRequest('/api/categories').then(setCategories).catch(() => {}));
     socket.on('table:updated', () => apiRequest('/api/tables').then(setTables).catch(() => {}));
     socket.on('settings:updated', () => apiRequest('/api/settings').then(setSettings).catch(() => {}));
-    return () => socket.disconnect();
+    const pollTimer = window.setInterval(() => {
+      apiRequest('/api/products').then(setProducts).catch(() => {});
+    }, 20000);
+    return () => {
+      socket.disconnect();
+      window.clearInterval(pollTimer);
+    };
   }, [loadSharedMenuData]);
 
   const lockTableFromQr = useCallback((tableNum) => {

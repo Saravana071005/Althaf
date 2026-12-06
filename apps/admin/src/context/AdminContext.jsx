@@ -128,8 +128,15 @@ export function AdminProvider({ children }) {
       apiRequest('/api/settings').then(setSettings).catch(() => {})
     );
 
+    // Fallback HTTP polling for serverless deployments without persistent Socket.IO
+    const pollTimer = window.setInterval(() => {
+      reloadProducts();
+      reloadOrdersAndTables();
+    }, 15000);
+
     return () => {
       socket.disconnect();
+      window.clearInterval(pollTimer);
     };
   }, [user, refreshAllData, showToast]);
 
