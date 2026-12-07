@@ -1,26 +1,11 @@
-import React, { Component, Suspense, useCallback, useMemo, useState } from 'react';
-import bowlImage from '../assets/chicken-fried-rice-bowl.jpg';
+import React, { Component, Suspense } from 'react';
 import { BRAND } from '../../../../shared/constants/brand.js';
+import { SEQUENCE_CONFIG } from '../data/foodProduct';
 import '../styles/hero.css';
 
-const FriedRice3DExperience = React.lazy(() => import('./FriedRice3DExperience'));
+const FoodBowlScroll = React.lazy(() => import('./FoodBowlScroll'));
 
-function detectWebGLSupport() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-  try {
-    const testCanvas = document.createElement('canvas');
-    return Boolean(
-      window.WebGLRenderingContext &&
-        (testCanvas.getContext('webgl2') ||
-          testCanvas.getContext('webgl') ||
-          testCanvas.getContext('experimental-webgl'))
-    );
-  } catch {
-    return false;
-  }
-}
-
-class Hero3DErrorBoundary extends Component {
+class HeroErrorBoundary extends Component {
   constructor(props) {
     super(props);
     this.state = { hasError: false };
@@ -41,87 +26,67 @@ class Hero3DErrorBoundary extends Component {
 function HeroLoadingState({ restaurant }) {
   return (
     <section
+      id="food-experience"
       className="hero-3d-stage hero-3d-stage--loading"
-      aria-label="Loading Altaf Food Court 3D Experience"
+      aria-label="Loading Altaf Food Court Experience"
     >
-      <div className="hero-3d-backdrop-aura" aria-hidden="true" />
+      <div className="hero-ambient-lighting" aria-hidden="true" />
       <div className="hero-loader-center">
         <div className="hero-loader-ring" aria-hidden="true" />
-        <p className="hero-loader-text">Preparing Culinary 3D Experience...</p>
+        <p className="hero-loader-text">Preparing ALTAF FOOD COURT...</p>
       </div>
-      <div className="hero-3d-overlay">
-        <div className="hero-brand-lockup">
-          <h1 className="hero-brand-title">
-            <span className="hero-brand-top">ALTAF</span>
-            <span className="hero-brand-sub">FOOD COURT</span>
-          </h1>
-          <p className="hero-brand-tagline">
-            {restaurant?.tagline || BRAND.tagline}
-          </p>
-        </div>
-      </div>
+      <aside className="hero-glass-panel" aria-label="Brand identity">
+        <div className="hero-glass-panel__accent" aria-hidden="true" />
+        <h1 className="hero-glass-panel__title">
+          <span className="hero-glass-panel__gold">ALTAF</span>
+          <span className="hero-glass-panel__sub">FOOD COURT</span>
+        </h1>
+        <p className="hero-glass-panel__desc">
+          {restaurant?.tagline || BRAND.tagline}
+        </p>
+      </aside>
     </section>
   );
 }
 
-function WebGLFallbackHero({ restaurant }) {
+function HeroFallbackView({ restaurant }) {
   return (
     <section
+      id="food-experience"
       className="hero-3d-stage hero-3d-stage--fallback"
-      aria-label="Altaf Food Court Signature Bowl"
+      aria-label="Altaf Food Court Signature Dish"
     >
-      <div className="hero-3d-backdrop-aura" aria-hidden="true" />
-      <div className="hero-fallback-bowl">
-        <img
-          src={bowlImage}
-          alt="Chicken Fried Rice in a matte-black ceramic bowl"
-          width={682}
-          height={1024}
-          decoding="async"
-          className="hero-fallback-bowl__img"
-        />
-      </div>
-      <div className="hero-3d-overlay">
-        <div className="hero-brand-lockup">
-          <h1 className="hero-brand-title">
-            <span className="hero-brand-top">ALTAF</span>
-            <span className="hero-brand-sub">FOOD COURT</span>
-          </h1>
-          <p className="hero-brand-tagline">
-            {restaurant?.tagline || BRAND.tagline}
-          </p>
-        </div>
-      </div>
+      <div className="hero-ambient-lighting" aria-hidden="true" />
+      <img
+        src={SEQUENCE_CONFIG.fallbackImage}
+        alt="ALTAF FOOD COURT Signature Chicken Fried Rice"
+        className="hero-fallback-full-img"
+      />
+      <aside className="hero-glass-panel" aria-label="Brand identity">
+        <div className="hero-glass-panel__accent" aria-hidden="true" />
+        <h1 className="hero-glass-panel__title">
+          <span className="hero-glass-panel__gold">ALTAF</span>
+          <span className="hero-glass-panel__sub">FOOD COURT</span>
+        </h1>
+        <p className="hero-glass-panel__desc">
+          {restaurant?.tagline || BRAND.tagline}
+        </p>
+      </aside>
     </section>
   );
 }
 
 export default function HeroSection({ restaurant, onProgressChange }) {
-  const [webglFailed, setWebglFailed] = useState(false);
-  const canUseWebGL = useMemo(() => detectWebGLSupport(), []);
-
-  const handleWebGLError = useCallback(() => {
-    setWebglFailed(true);
-    if (typeof onProgressChange === 'function') {
-      onProgressChange(1);
-    }
-  }, [onProgressChange]);
-
-  const fallbackView = <WebGLFallbackHero restaurant={restaurant} />;
-
-  if (!canUseWebGL || webglFailed) {
-    return fallbackView;
-  }
+  const fallback = <HeroFallbackView restaurant={restaurant} />;
 
   return (
-    <Hero3DErrorBoundary fallback={fallbackView}>
+    <HeroErrorBoundary fallback={fallback}>
       <Suspense fallback={<HeroLoadingState restaurant={restaurant} />}>
-        <FriedRice3DExperience
+        <FoodBowlScroll
           restaurant={restaurant}
           onProgressChange={onProgressChange}
-          onWebGLError={handleWebGLError}
         />
       </Suspense>
-    </Hero3DErrorBoundary>
+    </HeroErrorBoundary>
   );
 }

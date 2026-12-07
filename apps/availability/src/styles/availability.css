@@ -83,9 +83,9 @@
   left: 0;
   right: 0;
   z-index: 60;
-  background: rgba(0, 0, 0, 0.74);
+  background: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.22);
+  border-bottom: 1px solid rgba(214, 166, 66, 0.24);
 }
 
 .avail-header__inner {
@@ -98,16 +98,113 @@
   gap: 0.65rem;
 }
 
+.avail-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 1.45rem;
+}
+
+.avail-nav-link {
+  color: #c8c8c8;
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: color 180ms ease;
+}
+
+.avail-nav-link:hover {
+  color: #d6a642;
+}
+
+.avail-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.avail-mobile-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(8, 8, 8, 0.9);
+  border: 1px solid rgba(214, 166, 66, 0.35);
+  color: #d6a642;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .avail-mobile-menu-btn {
+    display: none;
+  }
+}
+
+.avail-mobile-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem 1rem 1rem;
+  background: rgba(8, 8, 8, 0.96);
+  border-top: 1px solid rgba(214, 166, 66, 0.22);
+}
+
+.avail-mobile-drawer__link {
+  padding: 0.55rem 0.65rem;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.avail-mobile-drawer__link:hover {
+  background: rgba(214, 166, 66, 0.12);
+  color: #d6a642;
+}
+
+.spin-icon {
+  animation: availSpin 0.9s linear infinite;
+}
+
+@keyframes availSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Revealed cleanly only after the 3D rice explosion completes */
 .avail-main-section {
   position: relative;
   z-index: 5;
-  background-color: #000000;
-  border-top: 1px solid rgba(212, 175, 55, 0.24);
-  padding: 5.25rem 1rem 4rem;
+  background-color: #080808;
+  border-top: 1px solid rgba(214, 166, 66, 0.28);
+  padding: 4.25rem 1rem 3.5rem;
   scroll-margin-top: 72px;
   flex: 1;
   transition: opacity 420ms ease, transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.avail-section-intro {
+  margin-bottom: 1.75rem;
+  max-width: 68ch;
+}
+
+.avail-section-intro__title {
+  margin: 0.65rem 0 0.45rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 3.8vw, 2.75rem);
+  color: #d6a642;
+  line-height: 1.1;
+}
+
+.avail-section-intro__desc {
+  margin: 0;
+  color: #c8c8c8;
+  font-size: 1rem;
 }
 
 .avail-main-section--waiting {
@@ -285,6 +382,59 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.food-footer {
+  background-color: #000000;
+  border-top: 1px solid rgba(214, 166, 66, 0.25);
+  padding: 2.75rem 1rem 3.25rem;
+}
+
+.food-footer__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.food-footer__cta-card {
+  padding: 1.65rem 1.75rem;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, rgba(101, 13, 24, 0.34) 0%, rgba(8, 8, 8, 0.96) 68%);
+  border: 1px solid rgba(214, 166, 66, 0.35);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.food-footer__headline {
+  margin: 0.6rem 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 3vw, 2.25rem);
+  color: #d6a642;
+}
+
+.food-footer__paragraph {
+  margin: 0;
+  color: #c8c8c8;
+  font-size: 0.96rem;
+  max-width: 52ch;
+}
+
+.food-footer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.food-footer__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem 1.25rem;
+  font-size: 0.84rem;
+  color: #a69c8f;
 }
 
 @media (prefers-reduced-motion: reduce) {

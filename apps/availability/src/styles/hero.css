@@ -1,4 +1,22 @@
-/* Full-Screen Pure Black & Metallic Gold 3D Scroll Hero */
+/* Deep Black, Metallic Gold (#D6A642), Deep Burgundy (#650D18) & Glassmorphism 118-Frame Hero */
+
+.food-scroll-outer {
+  position: relative;
+  width: 100%;
+  height: 460svh;
+  background-color: #000000;
+  color: #ffffff;
+}
+
+.food-sticky-stage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100svh;
+  min-height: 540px;
+  overflow: hidden;
+  background-color: #000000;
+}
 
 .hero-3d-stage {
   position: relative;
@@ -10,17 +28,19 @@
   color: #ffffff;
 }
 
-.hero-3d-backdrop-aura {
+/* Subtle warm studio halo lighting harmonizing black frame without changing food contents */
+.hero-ambient-lighting {
   position: absolute;
   inset: 0;
+  z-index: 3;
   pointer-events: none;
-  z-index: 1;
+  mix-blend-mode: screen;
   background:
-    radial-gradient(ellipse 62% 50% at 50% 42%, rgba(255, 154, 36, 0.14) 0%, rgba(101, 13, 24, 0.18) 38%, rgba(0, 0, 0, 0) 76%),
-    radial-gradient(ellipse 85% 32% at 50% 94%, rgba(214, 166, 66, 0.09) 0%, rgba(0, 0, 0, 0) 72%);
+    radial-gradient(ellipse 62% 50% at 54% 54%, rgba(255, 170, 50, 0.09) 0%, rgba(101, 13, 24, 0.14) 38%, rgba(0, 0, 0, 0) 76%),
+    radial-gradient(ellipse 40% 34% at 18% 24%, rgba(214, 166, 66, 0.08) 0%, rgba(0, 0, 0, 0) 72%);
 }
 
-.hero-3d-canvas {
+.food-sequence-canvas {
   position: relative;
   z-index: 2;
   width: 100%;
@@ -29,88 +49,176 @@
   touch-action: pan-y;
 }
 
-.hero-3d-overlay {
+/* Premium Glassmorphism Brand Panel tucked into upper-left black negative space */
+.hero-glass-panel {
   position: absolute;
-  inset: 0;
   z-index: 4;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 5.5rem 1.25rem clamp(1.35rem, 4vh, 2.65rem);
-  text-align: center;
-}
-
-/* Brand lockup placed gracefully below the lower portion of the bowl composition */
-.hero-brand-lockup {
-  position: relative;
-  z-index: 5;
-  max-width: min(680px, 100%);
-  padding: 0.45rem 0.9rem;
+  left: clamp(1rem, 2.8vw, 2.75rem);
+  top: clamp(5rem, 11.5vh, 6.6rem);
+  width: min(305px, calc(100vw - 2rem));
+  padding: 1.15rem 1.35rem 1.2rem;
   border-radius: 16px;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0) 82%);
-  will-change: transform;
+  background: rgba(8, 7, 7, 0.56);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(214, 166, 66, 0.36);
+  box-shadow:
+    0 22px 48px rgba(0, 0, 0, 0.72),
+    0 0 36px rgba(214, 166, 66, 0.12),
+    inset 0 1px 0 rgba(255, 224, 150, 0.14);
+  pointer-events: none;
 }
 
-.hero-brand-title {
+.hero-glass-panel__accent {
+  width: 68px;
+  height: 3px;
+  margin-bottom: 0.75rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #650d18 0%, #d6a642 65%, rgba(214, 166, 66, 0.2) 100%);
+}
+
+.hero-glass-panel__title {
   margin: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.22rem;
+  gap: 0.16rem;
 }
 
-.hero-brand-top {
+.hero-glass-panel__gold {
   font-family: var(--font-display);
-  font-size: clamp(2.55rem, 6.2vw, 4.65rem);
+  font-size: clamp(1.75rem, 2.9vw, 2.35rem);
   font-weight: 800;
-  line-height: 0.94;
-  letter-spacing: 0.14em;
-  padding-left: 0.14em;
+  line-height: 0.96;
+  letter-spacing: 0.12em;
   color: #d6a642;
-  background: linear-gradient(180deg, #fff0c2 0%, #d6a642 52%, #9a6918 100%);
+  background: linear-gradient(180deg, #fff1c9 0%, #d6a642 56%, #9b6b19 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 4px 22px rgba(214, 166, 66, 0.34))
-    drop-shadow(0 2px 30px rgba(101, 13, 24, 0.58));
 }
 
-.hero-brand-sub {
+.hero-glass-panel__sub {
   font-family: var(--font-sans);
-  font-size: clamp(0.76rem, 1.5vw, 1.02rem);
+  font-size: clamp(0.72rem, 1vw, 0.86rem);
   font-weight: 700;
-  letter-spacing: 0.48em;
-  padding-left: 0.48em;
+  letter-spacing: 0.38em;
   text-transform: uppercase;
   color: #ffffff;
-  text-shadow: 0 2px 14px rgba(101, 13, 24, 0.6);
 }
 
-.hero-brand-tagline {
-  margin: 0.65rem auto 0;
-  max-width: 50ch;
-  font-size: clamp(0.8rem, 1.4vw, 0.94rem);
-  color: rgba(245, 238, 225, 0.78);
-  letter-spacing: 0.02em;
+.hero-glass-panel__desc {
+  margin: 0.65rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+/* Mobile composition: place Glassmorphism panel cleanly ABOVE 16:9 food strip */
+@media (max-width: 899px) {
+  .food-scroll-outer {
+    height: 360svh;
+  }
+
+  .hero-glass-panel {
+    left: 50%;
+    top: 5.1rem;
+    transform: translateX(-50%);
+    width: min(360px, calc(100vw - 1.75rem));
+    padding: 0.95rem 1.15rem;
+    text-align: center;
+  }
+
+  .hero-glass-panel__accent {
+    margin: 0 auto 0.55rem;
+  }
+
+  .hero-glass-panel__gold {
+    font-size: 1.65rem;
+  }
+
+  .hero-glass-panel__desc {
+    font-size: 0.78rem;
+  }
+}
+
+/* Essential frames loading overlay */
+.hero-preload-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+}
+
+.hero-loader-center {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+}
+
+.hero-loader-ring {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid rgba(214, 166, 66, 0.22);
+  border-top-color: #d6a642;
+  border-right-color: #650d18;
+  animation: heroSpinLoader 0.95s linear infinite;
+}
+
+.hero-loader-text {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #d6a642;
+}
+
+@keyframes heroSpinLoader {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Bottom subtle scroll cue & compact progress hairline */
+.hero-bottom-hud {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(0.85rem, 2.6vh, 1.5rem);
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  width: min(420px, calc(100% - 2rem));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .hero-scroll-cue {
-  margin-top: 0.9rem;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.36rem 0.95rem;
+  gap: 0.4rem;
+  padding: 0.34rem 0.9rem;
   border-radius: 999px;
-  background: rgba(15, 10, 12, 0.72);
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: rgba(8, 8, 8, 0.78);
+  border: 1px solid rgba(214, 166, 66, 0.38);
   color: #e8c36e;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  transition: opacity 220ms ease;
+  transition: opacity 180ms ease;
 }
 
 .hero-scroll-cue__icon {
@@ -126,70 +234,54 @@
   }
 }
 
-/* Lazy loading indicator while Three.js chunk initializes */
-.hero-loader-center {
-  position: absolute;
-  inset: 0;
+.hero-progress-hud {
+  width: min(320px, 92%);
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  z-index: 3;
-  padding-bottom: 6rem;
+  gap: 0.65rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.84);
 }
 
-.hero-loader-ring {
-  width: 64px;
-  height: 64px;
+.hero-progress-hud__dot {
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  border: 2px solid rgba(212, 175, 55, 0.18);
-  border-top-color: #e6bf6b;
-  border-right-color: #8c1d30;
-  animation: heroSpinLoader 1s linear infinite;
+  background: #650d18;
+  border: 1px solid #d6a642;
 }
 
-.hero-loader-text {
-  margin: 0;
-  font-size: 0.86rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #e6bf6b;
+.hero-progress-hud__track {
+  flex: 1;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(214, 166, 66, 0.22);
+  overflow: hidden;
 }
 
-@keyframes heroSpinLoader {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Graceful non-WebGL fallback stage */
-.hero-fallback-bowl {
-  position: relative;
-  z-index: 2;
-  width: clamp(210px, 28vw, 310px);
-  aspect-ratio: 682 / 1024;
-  margin: 4.5rem auto 0;
-}
-
-.hero-fallback-bowl__img {
+.hero-progress-hud__fill {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  -webkit-mask-image: radial-gradient(ellipse 76% 84% at 50% 50%, #000 62%, rgba(0, 0, 0, 0) 99%);
-  mask-image: radial-gradient(ellipse 76% 84% at 50% 50%, #000 62%, rgba(0, 0, 0, 0) 99%);
+  transform-origin: left center;
+  transform: scaleX(0.02);
+  background: linear-gradient(90deg, #650d18 0%, #d6a642 60%, #ffaa32 100%);
 }
 
-@media (max-width: 767px) {
-  .hero-3d-overlay {
-    padding: 4.8rem 1rem 1.25rem;
-  }
+.hero-progress-hud__num {
+  font-variant-numeric: tabular-nums;
+  min-width: 62px;
+  text-align: right;
+  color: #d6a642;
+}
 
-  .hero-brand-sub {
-    letter-spacing: 0.34em;
-    padding-left: 0.34em;
-  }
+.hero-fallback-full-img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 @media (prefers-reduced-motion: reduce) {
